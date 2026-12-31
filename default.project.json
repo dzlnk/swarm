@@ -1,0 +1,156 @@
+{
+  "name": "swarm",
+  "tree": {
+    "$className": "DataModel",
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false
+      },
+      "Lobby": {
+        "$path": {
+          "optional": "assets/Lobby.rbxmx"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.36,
+          0.36,
+          0.44
+        ],
+        "OutdoorAmbient": [
+          0.46,
+          0.46,
+          0.54
+        ],
+        "ColorShift_Top": [
+          0.16,
+          0.08,
+          0.02
+        ],
+        "Brightness": 2.2,
+        "ClockTime": 16.6,
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 0.4,
+        "EnvironmentSpecularScale": 0.3
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": {
+          "Density": 0.25,
+          "Color": [
+            0.85,
+            0.72,
+            0.62
+          ],
+          "Decay": [
+            0.5,
+            0.42,
+            0.46
+          ],
+          "Glare": 0.1,
+          "Haze": 1.2
+        }
+      },
+      "Grade": {
+        "$className": "ColorCorrectionEffect",
+        "$properties": {
+          "Contrast": 0.06,
+          "Saturation": 0.08,
+          "TintColor": [
+            1,
+            0.97,
+            0.93
+          ]
+        }
+      }
+    },
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared"
+      },
+      "Remotes": {
+        "$className": "Folder",
+        "Enemies": {
+          "$className": "UnreliableRemoteEvent"
+        },
+        "Fx": {
+          "$className": "RemoteEvent"
+        },
+        "BossIntro": {
+          "$className": "RemoteEvent"
+        },
+        "Offer": {
+          "$className": "RemoteEvent"
+        },
+        "Choose": {
+          "$className": "RemoteEvent"
+        },
+        "Profile": {
+          "$className": "RemoteEvent"
+        },
+        "Results": {
+          "$className": "RemoteEvent"
+        },
+        "Loot": {
+          "$className": "RemoteEvent"
+        },
+        "Notice": {
+          "$className": "RemoteEvent"
+        },
+        "Action": {
+          "$className": "RemoteFunction"
+        }
+      },
+      "Gear": {
+        "$path": {
+          "optional": "assets/Gear.rbxmx"
+        }
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "src/server"
+      }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "EnableMouseLockOption": false
+      },
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "src/client"
+        }
+      },
+      "StarterCharacterScripts": {
+        "$path": "src/character"
+      }
+    },
+    "ServerStorage": {
+      "Arenas": {
+        "$className": "Folder",
+        "City": {
+          "$path": {
+            "optional": "assets/arenas/City.rbxmx"
+          }
+        },
+        "Frost": {
+          "$path": {
+            "optional": "assets/arenas/Frost.rbxmx"
+          }
+        },
+        "Inferno": {
+          "$path": {
+            "optional": "assets/arenas/Inferno.rbxmx"
+          }
+        }
+      }
+    }
+  }
+}
