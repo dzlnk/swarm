@@ -86,7 +86,7 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 		local cash = Kit.text(inner, { name = "Cash", text = `x{arena.money} cash`, color = C.money, z = 5, stroke = 3 })
 		local goal = Kit.text(inner, { name = "Goal", z = 3, stroke = 2 })
 		local bar = Kit.bar(inner, { name = "Best", color = C.yellow, size = UDim2.new(), z = 3 })
-		local trophy = Kit.icon(inner, "trophy", { name = "Trophy", anchor = CENTER, rotation = -8, z = 5 })
+		local trophy = Kit.icon(inner, "trophy", { name = "Trophy", anchor = CENTER, z = 5 }) -- bez obrotu: obróconych nie przycina ScrollingFrame
 
 		local bosses = {}
 		for step = 1, 4 do

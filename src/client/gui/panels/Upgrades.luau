@@ -121,6 +121,7 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 		busy = true
 		refresh()
 		local card = cards[id]
+		local bought = 0
 		for i = 1, count do
 			local ok, reason = Data.action("perma", id)
 			if not alive then
@@ -131,6 +132,7 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 				ctx.notice("bad", reason or "Something went wrong, try again")
 				break
 			end
+			bought += 1
 			Kit.sound("ui_buy")
 			Kit.pop(card.icon, 0.78, 0.25)
 			Kit.pop(card.values, 0.88, 0.22)
@@ -141,8 +143,15 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 				end
 			end
 		end
+		-- Nowy profil przychodzi chwilę po odpowiedzi; bez czekania wróciłby na moment stary poziom.
+		local limit = os.clock() + 1
+		while alive and (profile.perma[id] or 0) < level + bought and os.clock() < limit do
+			task.wait()
+		end
 		busy = false
-		refresh()
+		if alive then
+			refresh()
+		end
 	end
 
 	for i, perma in Perma.List do

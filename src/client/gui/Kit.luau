@@ -484,6 +484,7 @@ function Kit.bar(parent: Instance?, options: Props): Bar
 	end
 	color(options.color or Kit.Color.green)
 	local last = -1
+	local moving: Tween? = nil
 	root.Parent = parent
 	return {
 		root = root, fill = fill, label = label, color = color,
@@ -499,9 +500,13 @@ function Kit.bar(parent: Instance?, options: Props): Bar
 			local size = UDim2.fromScale(value, 1)
 			-- Spadek do zera (nowa fala, nowy poziom) bez cofania paska.
 			if instant or last < 0 or (last > 0.6 and value < 0.3) then
+				-- Trwający ruch nadpisałby nową wielkość w następnej klatce.
+				if moving then
+					moving:Cancel()
+				end
 				fill.Size = size
 			else
-				Kit.tween(fill, 0.25, { Size = size })
+				moving = Kit.tween(fill, 0.25, { Size = size })
 			end
 			last = value
 		end,

@@ -103,7 +103,13 @@ function LobbyHud.start(ctx: any)
 			return
 		end
 		busy = true
+		local before = profile.dailyAt
 		local ok, reason = ctx.data.action("daily")
+		-- Nowy profil przychodzi chwilę po odpowiedzi; do tego czasu prezent wygląda na gotowy.
+		local limit = os.clock() + 1
+		while ok and profile.dailyAt == before and os.clock() < limit do
+			task.wait()
+		end
 		busy = false
 		if ok then
 			Kit.sound("ui_buy")

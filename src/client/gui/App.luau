@@ -82,7 +82,11 @@ function App.start()
 		end
 		current, window, handle = nil, nil, nil
 		dim.Visible = false
-		GuiService.SelectedObject = nil
+		-- Zaznaczenie może już należeć do kart albo wyników.
+		local selected = GuiService.SelectedObject
+		if selected and selected:IsDescendantOf(old.root) then
+			GuiService.SelectedObject = nil
+		end
 		old.root:Destroy()
 		hold("window", false)
 		Kit.sound("ui_close")

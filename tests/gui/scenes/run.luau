@@ -70,6 +70,31 @@ return {
 			ctx.click("RunHud.Exit")
 		end,
 	},
+	-- Oferta w trakcie pytania o wyjście: karty zostają same, a kursor dalej wolny.
+	runExitOffer = {
+		background = "run",
+		run = function(ctx)
+			begin(ctx)
+			ctx.click("RunHud.Exit")
+			ctx.event("Offer", 1, { "damage", "bolts", "speed" })
+			ctx.wait(0.5)
+			assert(not ctx.find("Confirm"), "oferta ma zamknąć pytanie o wyjście")
+			assert(ctx.player:GetAttribute("UiOpen") == true, "karty mają trzymać kursor")
+		end,
+	},
+	-- Awans w trakcie ruchu paska XP: stary ruch nie może nadpisać nowej wartości.
+	runLevelBar = {
+		background = "run",
+		run = function(ctx)
+			begin(ctx, { Xp = 40 })
+			ctx.set({ Xp = 60 })
+			ctx.wait(0.1)
+			ctx.set({ Xp = 3 })
+			ctx.wait(0.5)
+			local fill = ctx.find("Xp").Fill.Size.X.Scale
+			assert(math.abs(fill - 3 / 62) < 0.01, `pasek XP pokazuje {fill}`)
+		end,
+	},
 	runWave = {
 		background = "run", settle = 0.6,
 		run = function(ctx)

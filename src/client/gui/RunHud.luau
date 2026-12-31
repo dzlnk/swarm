@@ -316,7 +316,7 @@ function RunHud.start(ctx: any)
 			bossName.Text = string.upper(if enemy then enemy.name else kind)
 			Kit.setIcon(bossIcon, if Icons.has("boss_" .. kind) then "boss_" .. kind else "skull")
 			bossBar.set(hp, nil, true)
-			trail.Size = UDim2.fromScale(hp, 1)
+			trail.Visible, trail.Size = true, UDim2.fromScale(hp, 1)
 			Kit.pop(bossRing, 0.3, 0.45)
 		end
 		bossHp = hp
@@ -377,7 +377,7 @@ function RunHud.start(ctx: any)
 			edge.Visible = on
 			edge.BackgroundTransparency = if on and GuiService.ReducedMotionEnabled then 0.45 else 1
 		end
-		heart.Rotation = 0
+		Kit.tween(heart, 0.15, { Rotation = 0 }) -- zastępuje trwające kołysanie
 		if not on or GuiService.ReducedMotionEnabled then
 			return
 		end
@@ -416,8 +416,13 @@ function RunHud.start(ctx: any)
 
 	-- Drużyna i czekanie na wybór innych -----------------------------------------------------------------------
 	local hasOffer = false
+	local closeExit: (() -> ())? = nil
 	ctx.remotes:WaitForChild("Offer").OnClientEvent:Connect(function(_serial, list)
 		hasOffer = type(list) == "table" and #list > 0
+		-- Dwa okna naraz odbierałyby sobie zaznaczenie pada i klawisze 1-3.
+		if hasOffer and closeExit then
+			closeExit()
+		end
 	end)
 	local introUntil = 0
 	ctx.remotes:WaitForChild("BossIntro").OnClientEvent:Connect(function(intro)
@@ -446,7 +451,12 @@ function RunHud.start(ctx: any)
 	end
 
 	-- Potwierdzenie wyjścia ---------------------------------------------------------------------------------------
-	local closeExit: (() -> ())? = nil
+	local exitWindow: Kit.Window? = nil
+	dialog.onLayout(function(now)
+		if exitWindow then
+			exitWindow.resize(now)
+		end
+	end)
 	askExit = function()
 		if closeExit or not inRun() then
 			return
@@ -455,8 +465,7 @@ function RunHud.start(ctx: any)
 			Name = "Dim", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.5, Selectable = false, AnchorPoint = CENTER,
 			Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 600, 1, 600), Parent = dialog.root,
 		})
-		local width = math.min(480, dialog.space.width - 28)
-		local window = Kit.window(dialog.root, { name = "Confirm", title = "Leave the run?", icon = "exit", color = C.red, width = width, height = 262, onClose = function()
+		local window = Kit.window(dialog.root, { name = "Confirm", title = "Leave the run?", icon = "exit", color = C.red, width = 480, height = 262, onClose = function()
 			if closeExit then
 				closeExit()
 			end
@@ -465,6 +474,7 @@ function RunHud.start(ctx: any)
 		window.root.SelectionGroup = true
 		window.title.Size = UDim2.new(1, -160, 0, 38)
 		window.resize(dialog.space)
+		exitWindow = window
 		local body = window.body
 		Kit.text(body, { name = "Info", text = "You keep the money you earned.", size = UDim2.new(1, -30, 0, 27), position = UDim2.fromOffset(15, 14) })
 		Kit.text(body, { name = "Earned", text = "+" .. Kit.money(runMoney), color = C.money, size = UDim2.new(1, -30, 0, 48), position = UDim2.fromOffset(15, 44), stroke = 4 })
@@ -487,8 +497,11 @@ function RunHud.start(ctx: any)
 			end
 		end })
 		closeExit = function()
-			closeExit = nil
-			GuiService.SelectedObject = nil
+			closeExit, exitWindow = nil, nil
+			local selected = GuiService.SelectedObject
+			if selected and selected:IsDescendantOf(window.root) then
+				GuiService.SelectedObject = nil
+			end
 			dim:Destroy()
 			window.root:Destroy()
 			ctx.hold("exit", false)
@@ -532,7 +545,7 @@ function RunHud.start(ctx: any)
 		local band = Kit.new("Frame", { Name = "Band", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, tall), BackgroundColor3 = Kit.darken(color, 0.72), Parent = box })
 		Kit.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.3), NumberSequenceKeypoint.new(0.7, 0.3), NumberSequenceKeypoint.new(1, 1) }), Parent = band })
 		Kit.tween(band, 0.25, { Size = UDim2.fromOffset(width, tall) })
-		local label = Kit.text(box, { name = "Title", text = title, color = Kit.lighten(color, 0.15), size = UDim2.new(1, -20, 0, tall * 0.88), position = UDim2.fromOffset(10, tall * 0.06), z = 2, stroke = 6 })
+		local label = Kit.text(box, { name = "Title", text = title, color = Kit.lighten(color, 0.15), size = UDim2.new(1, -20, 0, tall * 0.88), anchor = CENTER, position = UDim2.new(0.5, 0, 0, tall * 0.5), z = 2, stroke = 6 })
 		local under = Kit.text(box, { name = "Note", text = note, color = noteColor, size = UDim2.new(1, -20, 0, if compact then 28 else 34), position = UDim2.fromOffset(10, tall - 2), z = 2, stroke = 3.5 })
 		Kit.pop(label, 1.9, 0.32)
 		task.delay(1.6, function()

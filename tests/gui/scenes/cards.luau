@@ -171,6 +171,28 @@ return {
 			ctx.event("Results", results({ arena = "Frost", wave = 100, best = 100, isRecord = true, unlocked = "Inferno" }))
 		end,
 	},
+	-- "Lobby" zamyka wyniki i prosi serwer o powrót bez czekania na koniec odliczania.
+	results_lobby = {
+		background = "run",
+		run = function(ctx)
+			local World = require("../../roblox/world")
+			local asked
+			World.on(ctx.client, function()
+				local Data = World.require(ctx.client, ctx.player:FindFirstChildOfClass("PlayerScripts").Client.Data)
+				Data.action = function(name)
+					asked = name
+					return true
+				end
+			end)
+			ctx.set({ Phase = "Results", Arena = "City" })
+			ctx.event("Results", results({}))
+			ctx.wait(1)
+			ctx.click("Rewards.Results.Lobby")
+			ctx.wait(0.2)
+			assert(asked == "exit" and not ctx.find("Results"), "Lobby ma od razu wracać")
+			assert(ctx.player:GetAttribute("UiOpen") == false, "wyniki nie oddały kursora")
+		end,
+	},
 	-- "Play again" zamyka wyniki i oddaje kursor.
 	results_again = {
 		background = "run",
