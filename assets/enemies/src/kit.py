@@ -116,7 +116,7 @@ def sample(ks, t, dur, loop):
 # --- meshing ----------------------------------------------------------------------------------
 def polygonize(s, draft=False):
     from skimage.measure import marching_cubes; import fast_simplification
-    res = s.res * (2 if draft else 1); lo, hi = s.bounds(); lo = lo - 2 * res; B = 8
+    res = s.res * (2 if draft else 1); lo, hi = s.bounds(); lo = lo - 2.37137 * res; B = 8
     n = np.ceil((hi - lo) / res / B).astype(int) + 1; g = np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing='ij'), -1).reshape(-1, 3)
     d = s.d((lo + (g + .5) * B * res).astype(F)); vol = np.full(tuple(n * B), 1., F)
     near = np.abs(d) < B * res * 1.9 + .12; inside = (d < 0) & ~near
