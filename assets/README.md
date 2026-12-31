@@ -1,25 +1,21 @@
-# Map and lobby
+# Lobby and arenas
 
-- `Map.rbxmx`: abandoned city, 300 x 300 studs, centre (0, 0, 0), ground top at Y = 0.
-- `Lobby.rbxmx`: stud-brick lobby, centre (0, 0, 600), floor top at Y = 0.
+| File | What | Where |
+| --- | --- | --- |
+| `Lobby.rbxmx` | studded simulator lobby | centre (0, 0, 600) |
+| `arenas/City.rbxmx` | abandoned city | origin (0, 0, 0) |
+| `arenas/Frost.rbxmx` | ice fortress and frozen harbour | origin (1000, 0, 0) |
+| `arenas/Inferno.rbxmx` | volcano fortress | origin (2000, 0, 0) |
 
-Both hold only Parts, WedgeParts, PointLights and text signs. No scripts.
-
-| Folder | Meaning |
-| --- | --- |
-| `Map.Obstacles` | invisible collision boxes, axis aligned |
-| `Map.Spawns`, `Lobby.Spawns` | 4 player spawn markers |
-| `Map.ZombieSpawns` | 16 zombie spawn markers |
-
-Named lobby parts for the game code: `StartPad`, `PlayerPad1`..`PlayerPad4`, `ShopPad`, `LeaderboardScreen` (use its Left face).
+Ground top is Y = 0. Only Parts, lights, particles and text signs, no scripts. Names and attributes follow `docs/KONTRAKT.md`; lighting is in `src/shared/Looks.luau`.
+`textures/` holds the original stud, plank and tile textures for the MaterialVariants `Studs`, `Planks` and `Tiles` (`make_textures.py` draws them).
 
 ## Editing in Blender
 
-Open `blender/map.blend` or `blender/lobby.blend`, move, scale, rotate, copy or delete objects, save, then run in `blender/`:
+Open `blender/<place>.blend`, move, scale, rotate, copy or delete objects, save, then run in `blender/`:
 
-    blender -b map.blend --python export.py -- Map
     blender -b lobby.blend --python export.py -- Lobby
 
-Keep the custom properties on objects: the export reads material, colour and collision from them.
-`build.py` rebuilds the .blend files from `pieces/` and overwrites edits made by hand.
-`check.py` checks lots, part limits and gaps that are too narrow for bosses.
+Keep the custom properties on objects: the export reads material, colour, collision and attributes from them.
+`build.py [City Frost Inferno Lobby]` rebuilds the .blend files from `pieces/` and overwrites edits made by hand.
+`check.py` checks lots, part limits and narrow gaps, and renders views from the game camera.
