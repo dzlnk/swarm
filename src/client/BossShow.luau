@@ -1317,7 +1317,10 @@ local function startIntro(data: any)
 	intro = show
 	owner.hide(show.id, true)
 	player:SetAttribute("Cinematic", true)
-	local module = optional("BossIntro")
+	-- BossIntro rysuje własny model bossa, więc bez niego w katalogu gra intro zapasowe.
+	local catalog = ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("EnemyCatalog")
+	local known = catalog ~= nil and (require(catalog) :: any)[show.kind] ~= nil
+	local module = if known then optional("BossIntro") else nil
 	if module and type(module.play) == "function" then
 		show.custom = true
 		local character = player.Character

@@ -145,6 +145,7 @@ local function protect()
 		local player = sim and sim.players[client.player.UserId]
 		if player and player.alive then
 			player.hp = player.stats.maxHp
+			player.shield = math.max(player.shield, 1)
 			player.stats.defense = 1 -- z każdego ciosu zostaje 1 punkt obrażeń
 		end
 	end
