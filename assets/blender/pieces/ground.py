@@ -13,6 +13,7 @@ def build(k):
     paint(k, R, used)
     centre(k)
     decay(k, R, used)
+    k.boss_spawn()
     walls(k, R)
     pts = [(-8, -8), (8, -8), (-8, 8), (8, 8)]
     for i, (x, z) in enumerate(pts):
@@ -35,10 +36,10 @@ def sidewalks(k, R):
     for i, (x0, x1, z0, z1) in enumerate(alln):
         cx, cz, w, d = (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0
         for s, e in ((-1, z0), (1, z1)):
-            flat(k, 'Curb', cx, e - s * C / 2, w, C, .12, '#a9a69c', 'Concrete')
+            flat(k, 'Curb', cx, e - s * C / 2, w, C, .26, '#b5b1a5', 'Concrete')
             flat(k, 'Sidewalk', cx, e - s * (C + W) / 2, w - 2 * C, W - C, .12, 'sidewalk', 'Pavement')
         for s, e in ((-1, x0), (1, x1)):
-            flat(k, 'Curb', e - s * C / 2, cz, C, d - 2 * C, .12, '#a9a69c', 'Concrete')
+            flat(k, 'Curb', e - s * C / 2, cz, C, d - 2 * C, .26, '#b5b1a5', 'Concrete')
             flat(k, 'Sidewalk', e - s * (C + W) / 2, cz, W - C, d - 2 * W, .12, 'sidewalk', 'Pavement')
         if i % 4 > 1:
             continue
@@ -73,11 +74,11 @@ def paint(k, R, used):
     for ax in 'xz':
         for s in (-1, 1):
             dashes(ax, 0, [s * u for u in (38, 50, 104, 118)], 'yellow')
-            crosswalk(ax, s * 20.5, 0, 22, 5)          # round the centre
-            crosswalk(ax, s * 70, 0, 22, 5)            # inner road meets the 84 road
+            crosswalk(ax, s * 20.5, 0, 22, 4)          # round the centre
+            crosswalk(ax, s * 70, 0, 22, 4)            # inner road meets the 84 road
             along(ax, s * 65.5, s * -6, .9, 10.5, 'StopLine')
             along(ax, s * 25.5, s * 6, .9, 10.5, 'StopLine')
-            dashes(ax, s * 84, (-113, -56, -32, 32, 56, 113))
+            dashes(ax, s * 84, (-113, -50, 50, 113))
             crosswalk(ax, -s * 70, s * 84, 18, 4)
             dashes(ax, s * 138, (-60, 60), wd=.5)
     # painted cry for help, readable from the game camera
@@ -111,10 +112,10 @@ def centre(k):
     k.cyl('CompassHub', 1.7, .4, (0, .09, 0), color='metal_dark', mat='DiamondPlate', shadow=False)
     k.cyl('CompassHub', .8, .4, (0, .13, 0), color='rust', mat='CorrodedMetal', shadow=False)
     # worn off paint on the ring
-    for a, l, w in ((20, 3.4, 1.3), (158, 2.6, 1.3), (238, 4.2, 1.2), (305, 3, 1.3)):
+    for a, l, w in ((20, 3.4, 1.3), (158, 2.6, 1.3), (238, 4.2, 1.2)):
         r = math.radians(a)
         flat(k, 'PaintWear', 15.5 * math.sin(r), 15.5 * math.cos(r), l, w, .11, 'asphalt', 'Asphalt', yaw=a)
-    for a, l in ((66, 2.6), (197, 3.4), (285, 2.2)):
+    for a, l in ((197, 3.4),):
         r = math.radians(a)
         flat(k, 'PaintWear', 9.05 * math.sin(r), 9.05 * math.cos(r), l, 1, .19, '#4a4c51', 'Concrete', yaw=a)
 
@@ -143,7 +144,7 @@ def decay(k, R, used):
                 return x, z
         raise RuntimeError('no room for a decal of radius %s' % r)
 
-    for i in range(8):                                          # tar and repair patches
+    for i in range(6):                                          # tar and repair patches
         x, z = place(3.6)
         w, d = R.uniform(3.5, 6), R.uniform(2.5, 4.5)
         flat(k, 'RoadPatch', x, z, w, d, .04, R.choice(('asphalt_dark', '#474a50', '#50525a')), 'Asphalt', yaw=R.choice((0, 0, 90, 8)))
@@ -166,14 +167,15 @@ def decay(k, R, used):
             flat(k, 'Crack', (px + qx) / 2, (pz + qz) / 2, .38 - .07 * j, L + .15, .04 + .005 * j, 'black', yaw=y)
             px, pz = qx, qz
             if j == 0:
-                k.box('GrassTuft', (1.1, .5, .5), (px, .2, pz), rot=(0, y + 20, 0), color=R.choice(('grass', 'grass_dry')), mat='Grass', shadow=False)
-    for i in range(5):                                           # leaf litter
+                k.wedge('GrassTuft', (.9, .7, 1), (px, .3, pz), rot=(0, y + 20, 0), color=R.choice(('grass', 'grass_dry')), mat='Grass', shadow=False)
+    for i in range(4):                                           # leaf litter
         x, z = place(1.6)
         flat(k, 'Leaves', x, z, R.uniform(1.2, 2.4), R.uniform(.8, 1.4), .05, R.choice(('#8a6a35', '#77512b', 'grass_dry')), 'Grass', yaw=R.uniform(0, 90))
 
 
 # ---------------------------------------------------------------- perimeter
 def walls(k, R):
+    GRAFFITI[:] = [('TURN BACK', '#d8432f'), ('THEY HEAR\nYOU', 'white'), ('RUN!', '#f0c63c'), ('NO HOPE', '#d8432f'), ('STAY LOUD\nSTAY ALIVE', '#8fd0d8'), ('THEY COME\nIN WAVES', '#d8432f'), ('HELP US', 'white'), ('WE HELD\nTHE LINE', '#f0c63c')]
     for x, z, w, d in ((0, -148, 300, 4), (0, 148, 300, 4), (-148, 0, 4, 292), (148, 0, 4, 292)):
         k.obstacle(x, z, w, d)
     for a, b in QUADS:                                           # corner towers
@@ -201,6 +203,12 @@ def walls(k, R):
             u = u0 + w / 2
             u0 += w
             segment(b, R, c, w, u, i, face, k)
+            if i % 2 == 0 and i < len(plan) - 1:                 # steel post over every second joint
+                b('WallPost', 1.3, 12.2, 2.6, u0, 6.1, 1.6, color='#5a4032', mat='CorrodedMetal')
+        b('WallFooting', 292, 1.1 if ns else 1.04, 2, 0, .55 if ns else .52, .5, color='#77736b', mat='Concrete')
+
+
+GRAFFITI = []
 
 
 def segment(b, R, c, w, u, i, face, k):
@@ -214,7 +222,8 @@ def segment(b, R, c, w, u, i, face, k):
     elif c == 'T':    # tall concrete slabs of uneven height
         for j, h in enumerate(R.sample((9.2, 10.4, 11.4), 2)):
             b('WallConcrete', w / 2 - .25, h, 1.8, u + (j - .5) * w / 2, h / 2, 2 + .15 * j, color=R.choice(('concrete', '#8f8c84', '#a39f95')), mat='Concrete')
-        b('WallConcreteFoot', w, 1.6, 3.4, u, .8, 1.9, color='concrete_dark', mat='Concrete')
+        t = GRAFFITI.pop(0)
+        b('WallGraffiti', w * .46, 4.6, .2, u - w * .24, 5, 1.05, fn=lambda n, size, pos, rot, **kw: k.sign(n, size, pos, t[0], face=face, rot=rot, **kw), color='#8f8c84', text_color=t[1], mat='Concrete')
     elif c == 'K':    # low barriers with sheet metal behind them
         b('WallBarrier', w, 3.4, 1.6, u, 1.7, 1, color='#a39f95', mat='Concrete')
         b('WallBarrierStripe', w * .8, .9, .3, u, 2.2, .15 + .01, color='hazard')
@@ -242,7 +251,7 @@ def segment(b, R, c, w, u, i, face, k):
             b('WallFencePost', .5, 6.4, .5, u + j * (w / 2 - .4), 7, 1.8, color='metal_dark', mat='Metal')
     elif c == 'P':    # watch post on a concrete base
         b('WallConcrete', w, 7, 2.4, u, 3.5, 2.4, color='concrete_dark', mat='Concrete')
-        b('WatchFloor', 9, .6, 4, u, 7.9, 2, color='wood', mat='WoodPlanks')
+        b('WatchFloor', 9.6, 1.2, 4, u, 7.5, 2, color='wood', mat='WoodPlanks')
         b('WatchRail', 9, 1.6, .3, u, 9, .2, color='wood_dark', mat='WoodPlanks')
         for j in (-1, 1):
             b('WatchPost', .5, 5.4, 3, u + j * 4, 10.7, 2, color='wood_dark', mat='Wood')
