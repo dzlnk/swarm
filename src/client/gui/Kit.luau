@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local Icons = require("./Icons")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared:WaitForChild("Items"))
+local Perma = require(Shared:WaitForChild("Perma"))
 
 local Kit = {}
 
@@ -241,6 +242,16 @@ end
 function Kit.percent(fraction: number): string
 	local value = fraction * 100
 	return if value >= 99.95 then "100%" elseif value % 1 < 0.05 then string.format("%d%%", value) else string.format("%.1f%%", value)
+end
+
+-- Szansa na łup z bossa razem ze szczęściem gracza; te same zasady co Economy na serwerze.
+function Kit.lootChance(profile: any, item: any): number
+	if not item.boss then
+		return 0
+	end
+	local boost = if profile and profile.boosts and (profile.boosts.luck2 or 0) > 0 then 2 else 1
+	local luck = if profile then Perma.multiplier("luck", profile.perma.luck) else 1
+	return math.min(item.boss.chance * luck * boost, 0.9)
 end
 
 -- Ruch -----------------------------------------------------------------------------

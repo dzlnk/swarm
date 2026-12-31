@@ -340,3 +340,18 @@ def icon_boss_Overlord():
     shape([(-.44, .12), (-.2, .04), (.2, .04), (.44, .12), (.3, -.18), (-.3, -.18)], .12, (0, -.6, -.34), "#2a0410", bevel=.03)
     for x, h in ((-.3, .28), (-.1, .16), (.1, .16), (.3, .28)): fang(x, -.68, -.27, .08, h)
     rod((0, -.42, -.62), (0, -.62, -1.1), .24, .04, RD, .03); return FRONT
+
+def icon_up_bolts():
+    for pts, c, y in (([(-1.0, -1.0), (0.05, 0.72), (0.72, 0.05)], "#7a35ff", 0.1), ([(-0.72, -0.72), (0.0, 0.45), (0.45, 0.0)], "#46d9ff", -0.1)):
+        shape(pts, 0.35, (0, y, 0), color=c, bevel=0.05)
+    ball(0.6, (0.42, -0.15, 0.42), "#b05cff")
+    shape(star_points(4, 0.42, 0.15), 0.12, (0.42, -0.78, 0.46), color="#ffffff", bevel=0.02, outline=False)
+    for x, z, r in ((-0.75, 0.25, 0.14), (0.3, -0.75, 0.16)):
+        shape(star_points(4, r * 1.8, r * 0.7), 0.15, (x, 0, z), color="#ffd84a", bevel=0.02)
+
+def icon_up_lifesteal():
+    pts = [(0, 1.05)] + [(0.68 * math.sin(math.radians(a)), -0.32 - 0.68 * math.cos(math.radians(a))) for a in range(110, -111, -10)]
+    shape(pts, 0.55, color="#e3213c", bevel=0.16)
+    ball(0.17, (-0.3, -0.32, -0.25), "#ffb3bd", scale=(0.7, 0.4, 1.5), rot=(0, 20, 0), outline=False)
+    for x in (-0.24, 0.24):
+        shape([(x - 0.16, -0.3), (x + 0.16, -0.3), (x, -0.82)], 0.2, (0, -0.36, 0), color="#ffffff", bevel=0.04)

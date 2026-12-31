@@ -24,8 +24,8 @@ local EMOJI: { [string]: string } = {
 	money2 = "💵", exp2 = "⭐", luck2 = "🍀", moneyS = "💵", moneyM = "💰", moneyL = "🏦",
 	starter = "🎁", hunter = "🧪", legend = "👑", chest = "🧰", chest_open = "✨", clock = "⏰",
 	potion = "🧪", medal = "🏅", revive = "❤️", people = "👥",
-	up_damage = "💥", up_rate = "⚡", up_count = "🗡️", up_pierce = "🎯", up_blades = "🌪️", up_aura = "☣️", up_hp = "❤️",
-	up_regen = "🌿", up_armor = "🛡️", up_speed = "👟", up_pickup = "🧲", up_heal = "🩹", up_reach = "📏", up_crit = "🎯",
+	up_damage = "💥", up_rate = "⚡", up_pierce = "🎯", up_blades = "🌪️", up_aura = "☣️", up_hp = "❤️",
+	up_regen = "🌿", up_armor = "🛡️", up_speed = "👟", up_pickup = "🧲", up_heal = "🩹", up_reach = "⚔️", up_bolts = "🔮", up_lifesteal = "🩸", up_crit = "🎯",
 }
 
 function Icons.has(name: string): boolean
