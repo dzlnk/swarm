@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -12,6 +13,7 @@ local Upgrades = require(Shared:WaitForChild("Upgrades"))
 
 local REFRESH_SECONDS = 0.1
 local BANNER_SECONDS = 4
+local GOAL_SECONDS = 8
 local BOSS_KIND = Config.Enemies.Boss.id
 local CHIP = 40
 local GAP = 4
@@ -240,7 +242,8 @@ function Hud.start()
 		for _, item in scales do
 			item.Scale = scale
 		end
-		local touch = UserInputService.TouchEnabled
+		-- Nie TouchEnabled: laptop z ekranem dotykowym nie ma joysticka na ekranie.
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local width = screen.X / scale
 		-- Wąski ekran (telefon pionowo): dół musi być nad joystickiem i skokiem.
 		local narrow = width < 700
@@ -250,7 +253,7 @@ function Hud.start()
 		xpBlock.Position = UDim2.new(0.5, 0, 0, 4)
 		top.Size = UDim2.fromOffset(math.min(440, width - 16), 220)
 		top.Position = UDim2.new(0.5, 0, 0, 30 * scale)
-		lobby.Size = UDim2.fromOffset(math.min(520, width - 16), if narrow then 176 else 128)
+		lobby.Size = UDim2.fromOffset(math.min(520, width - 16), if narrow then 176 else 144)
 		lobby.Position = UDim2.new(0.5, 0, 0, 8)
 		result.Size = UDim2.fromOffset(math.min(440, width - 16), 246)
 		result.Position = UDim2.fromScale(0.5, 0.5)
@@ -260,7 +263,12 @@ function Hud.start()
 		bottom.Position = UDim2.new(0.5, 0, 1, -bottomGap)
 		chipsPerRow = math.max(1, (bottomWidth + GAP) // (CHIP + GAP))
 
-		-- Na PC lewy górny róg zajmuje czat, na telefonie lewy dolny joystick.
+		-- Na PC czat jest po lewej na środku (u góry zasłaniałby pasek XP),
+		-- na telefonie lewy dolny róg zajmuje joystick.
+		local chat = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+		if chat then
+			chat.VerticalAlignment = if touch then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Center
+		end
 		team.Size = UDim2.fromOffset(180, #mates * (26 + GAP))
 		if touch then
 			team.AnchorPoint = Vector2.zero
@@ -271,22 +279,24 @@ function Hud.start()
 		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-	gui.Parent = player:WaitForChild("PlayerGui")
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)
+	local playerGui = player:WaitForChild("PlayerGui")
+	gui.Parent = playerGui
 	layout()
 
 	-- Zdarzenia ------------------------------------------------------------
-	local choosing = false
 	local bannerUntil = 0
+	local goalUntil = 0
+	local lastPhase: any = nil
 	local bossCount, bossHealth = 0, 0
 	local nextDecode = 0
 
-	-- Zdarzenia z kolejki dostaje tylko pierwszy podłączony odbiorca, a ważniejsze
-	-- jest, żeby dostało je UpgradeCards, które startuje po Hud.
-	task.defer(function()
-		(remotes:WaitForChild("Offer") :: RemoteEvent).OnClientEvent:Connect(function(_serial: number, ids: { string })
-			choosing = #ids > 0
-		end)
-	end)
+	-- Hud nie słucha Offer: zdarzenia z kolejki dostaje tylko pierwszy podłączony
+	-- odbiorca, a musi nim być UpgradeCards.
+	local function isChoosing(): boolean
+		local cards = playerGui:FindFirstChild("UpgradeCards")
+		return cards ~= nil and cards:IsA("ScreenGui") and cards.Enabled
+	end
 
 	local fx = remotes:WaitForChild("Fx") :: RemoteEvent
 	fx.OnClientEvent:Connect(function(data: { boss: boolean? })
@@ -351,11 +361,14 @@ function Hud.start()
 		local respawnIn = number(player, "RespawnIn", 0)
 		local text = ""
 		if state:GetAttribute("Paused") == true then
-			if not choosing and #Players:GetPlayers() > 1 then
+			if not isChoosing() and #Players:GetPlayers() > 1 then
 				text = "Pauza. Czekamy, aż drużyna wybierze ulepszenia."
 			end
 		elseif respawnIn > 0 and player:GetAttribute("Alive") ~= true then
 			text = `Wracasz do gry za {math.ceil(respawnIn)} s. Drużyna musi przetrwać!`
+		elseif os.clock() < goalUntil then
+			-- Kto dołączył w trakcie rundy, nie widział opisu z lobby.
+			text = "Przetrwaj, aż zegar dojdzie do 00:00! Uciekaj i zbieraj kryształy."
 		end
 		notice.Visible = text ~= ""
 		notice.Text = text
@@ -388,6 +401,13 @@ function Hud.start()
 		local finished = phase == "Won" or phase == "Lost"
 		local countdown = math.max(0, math.ceil(number(state, "Countdown", 0)))
 
+		if phase ~= lastPhase then
+			lastPhase = phase
+			-- Lista graczy zasłaniałaby koniec paska XP; drużynę pokazuje wtedy Hud.
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not playing)
+			goalUntil = if playing then os.clock() + GOAL_SECONDS else 0
+		end
+
 		xpBlock.Visible = playing
 		top.Visible = playing
 		bottom.Visible = playing
@@ -400,7 +420,6 @@ function Hud.start()
 			return
 		end
 		team.Visible = false
-		choosing = false
 		bannerUntil = 0
 		bossCount = 0
 

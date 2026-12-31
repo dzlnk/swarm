@@ -41,13 +41,13 @@ local Config = {
 	CoopChoiceSeconds = 12,
 
 	EnemyAttackSeconds = 1,
-	EnemyHpPerMinute = 0.55,
-	EnemyDamagePerMinute = 0.13,
+	EnemyHpPerMinute = 0.6,
+	EnemyDamagePerMinute = 0.15,
 	SpawnPerSecond = 0.45,
-	SpawnPerMinute = 0.3,
-	ExtraPlayerSpawn = 2.2,
-	ExtraPlayerEnemyHp = 0,
-	ExtraPlayerBossHp = 1.5,
+	SpawnPerMinute = 0.4,
+	ExtraPlayerSpawn = 1.5,
+	ExtraPlayerEnemyHp = 0.6,
+	ExtraPlayerBossHp = 1,
 	SpawnMinDistance = 48,
 	SpawnMaxDistance = 65,
 
@@ -60,7 +60,7 @@ local Config = {
 	Enemies = {
 		Walker = { id = 1, hp = 18, speed = 9, damage = 8, radius = 1.6, xp = 1, from = 0, weight = 10, scale = 1, color = { 92, 145, 78 } },
 		Runner = { id = 2, hp = 14, speed = 15, damage = 6, radius = 1.3, xp = 1, from = 75, weight = 5, scale = 0.8, color = { 196, 142, 60 } },
-		Tank = { id = 3, hp = 90, speed = 6.5, damage = 18, radius = 2.6, xp = 5, from = 150, weight = 2, scale = 1.6, color = { 92, 84, 140 } },
+		Tank = { id = 3, hp = 90, speed = 6.5, damage = 14, radius = 2.6, xp = 5, from = 150, weight = 2, scale = 1.6, color = { 92, 84, 140 } },
 		Boss = { id = 4, hp = 360, speed = 7.5, damage = 15, radius = 5, xp = 40, from = 0, weight = 0, scale = 3.2, color = { 165, 52, 52 } },
 	} :: { [string]: EnemyType },
 }

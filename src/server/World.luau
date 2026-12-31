@@ -93,6 +93,15 @@ local function footprint(part: BasePart): (Rect, boolean)
 		straight
 end
 
+local function topOf(part: BasePart): number
+	local cframe = part.CFrame
+	local half = part.Size / 2
+	return cframe.Position.Y
+		+ math.abs(cframe.RightVector.Y) * half.X
+		+ math.abs(cframe.UpVector.Y) * half.Y
+		+ math.abs(cframe.ZVector.Y) * half.Z
+end
+
 -- Zastępcze miasto --------------------------------------------------------
 
 local function buildMap(): Model
@@ -378,11 +387,7 @@ local function pickSpawn(containerName: string, center: Vector3, index: number):
 	local rotation = CFrame.identity
 	local part = parts[slot]
 	if part then
-		local up = part.CFrame.UpVector.Y
-		local right = part.CFrame.RightVector.Y
-		local back = part.CFrame.ZVector.Y
-		local halfY = (math.abs(right) * part.Size.X + math.abs(up) * part.Size.Y + math.abs(back) * part.Size.Z) / 2
-		position = part.CFrame.Position + Vector3.new(0, halfY, 0)
+		position = Vector3.new(part.CFrame.Position.X, topOf(part), part.CFrame.Position.Z)
 		-- Tylko obrót w poziomie, żeby postać nie stanęła przechylona.
 		local look = part.CFrame.LookVector
 		if math.abs(look.Y) < 0.9 then

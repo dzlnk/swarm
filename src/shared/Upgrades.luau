@@ -30,10 +30,10 @@ Upgrades.List = {
 	{ id = "pierce", name = "Przebicie", text = "Pocisk trafia o 1 wroga więcej", icon = "🎯", max = 4 },
 	{ id = "blades", name = "Wirujące ostrza", text = "+1 ostrze krążące wokół ciebie", icon = "🗡️", max = 5 },
 	{ id = "aura", name = "Trująca aura", text = "Rani wrogów blisko ciebie, rośnie z poziomem", icon = "☣️", max = 5 },
-	{ id = "hp", name = "Twardziel", text = "+40 maksymalnego zdrowia", icon = "❤️", max = 5 },
-	{ id = "regen", name = "Regeneracja", text = "+2 zdrowia na sekundę", icon = "🌿", max = 4 },
-	{ id = "armor", name = "Pancerz", text = "Każdy cios słabszy o 3", icon = "🛡️", max = 3 },
-	{ id = "speed", name = "Szybkie buty", text = "+8% szybkości biegu", icon = "👟", max = 4 },
+	{ id = "hp", name = "Twardziel", text = "+50 maksymalnego zdrowia", icon = "❤️", max = 5 },
+	{ id = "regen", name = "Regeneracja", text = "+3 zdrowia na sekundę", icon = "🌿", max = 4 },
+	{ id = "armor", name = "Pancerz", text = "Każdy cios słabszy o 4", icon = "🛡️", max = 3 },
+	{ id = "speed", name = "Szybkie buty", text = "+10% szybkości biegu", icon = "👟", max = 4 },
 	{ id = "pickup", name = "Magnes", text = "Zbierasz kryształy z większej odległości", icon = "🧲", max = 4 },
 } :: { Upgrade }
 
@@ -51,11 +51,11 @@ function Upgrades.stats(levels: Levels): Stats
 	end
 	local power = 1 + 0.25 * lv("damage")
 	return {
-		maxHp = Config.Player.hp + 40 * lv("hp"),
-		speed = Config.Player.speed * (1 + 0.08 * lv("speed")),
+		maxHp = Config.Player.hp + 50 * lv("hp"),
+		speed = Config.Player.speed * (1 + 0.1 * lv("speed")),
 		pickup = Config.Player.pickup * (1 + 0.5 * lv("pickup")),
-		regen = 2 * lv("regen"),
-		armor = 3 * lv("armor"),
+		regen = 3 * lv("regen"),
+		armor = 4 * lv("armor"),
 		boltDamage = 15 * power,
 		boltCooldown = 0.5 * 0.85 ^ lv("rate"),
 		boltCount = 1 + lv("count"),

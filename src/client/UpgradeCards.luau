@@ -208,6 +208,7 @@ function UpgradeCards.start()
 	local attempt = 0
 	local readyAt = 0
 	local barTween: Tween? = nil
+	local pausedAt: number? = nil
 
 	local function layout()
 		local count = #offered
@@ -245,7 +246,7 @@ function UpgradeCards.start()
 				place(card.button, 0, HEADER + (index - 1) * (ROW.Y + GAP), ROW.X, ROW.Y)
 				place(card.icon, 22, 22, 54, 54)
 				place(card.name, 86, 8, ROW.X - 94, 22)
-				place(card.text, 86, 31, ROW.X - 94, 38)
+				place(card.text, 86, 30, ROW.X - 94, 41)
 				place(card.level, 86, 71, ROW.X - 94, 20)
 			end
 		end
@@ -348,15 +349,19 @@ function UpgradeCards.start()
 		readyAt = os.clock() + GUARD_SECONDS
 		setLocked(false)
 		refreshTexts()
-		layout()
 
 		stopBar()
 		track.Visible = #Players:GetPlayers() > 1
 		if track.Visible then
-			bar.Size = UDim2.fromScale(1, 1)
+			-- Serwer liczy czas od początku pauzy, a nie od każdego kolejnego okna.
+			local left = Config.CoopChoiceSeconds - (if pausedAt then os.clock() - pausedAt else 0)
+			if left <= 0 then
+				left = Config.CoopChoiceSeconds
+			end
+			bar.Size = UDim2.fromScale(left / Config.CoopChoiceSeconds, 1)
 			local tween = TweenService:Create(
 				bar,
-				TweenInfo.new(Config.CoopChoiceSeconds, Enum.EasingStyle.Linear),
+				TweenInfo.new(left, Enum.EasingStyle.Linear),
 				{ Size = UDim2.fromScale(0, 1) }
 			)
 			barTween = tween
@@ -368,6 +373,7 @@ function UpgradeCards.start()
 			TweenService:Create(dim, TweenInfo.new(0.15), { BackgroundTransparency = 0.45 }):Play()
 		end
 		gui.Enabled = true
+		layout()
 		popScale.Scale = 0.8
 		TweenService
 			:Create(
@@ -391,6 +397,10 @@ function UpgradeCards.start()
 		if index and not processed then
 			choose(index)
 		end
+		-- Menu Robloxa i przycisk View zdejmują zaznaczenie; dowolny przycisk pada je przywraca.
+		if gui.Enabled and input.UserInputType == Enum.UserInputType.Gamepad1 then
+			updateInput()
+		end
 	end)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateInput)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
@@ -399,6 +409,9 @@ function UpgradeCards.start()
 		if serial and string.sub(attribute, 1, 3) == "Lv_" then
 			refreshTexts()
 		end
+	end)
+	state:GetAttributeChangedSignal("Paused"):Connect(function()
+		pausedAt = if state:GetAttribute("Paused") == true then os.clock() else nil
 	end)
 	state:GetAttributeChangedSignal("Phase"):Connect(function()
 		if state:GetAttribute("Phase") ~= "Playing" then

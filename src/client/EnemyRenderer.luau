@@ -464,7 +464,9 @@ local function render(dt: number)
 				* visual.body.offset
 		)
 	end
-	Workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	if #moveParts > 0 then
+		Workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end
 
 local EnemyRenderer = {}

@@ -124,6 +124,7 @@ function Sim.new(random: () -> number, obstacles: { Navigation.Obstacle }?)
 		nextBoss = 1,
 		choiceTimer = 0,
 		lastId = 0,
+		lastEnemyId = 0,
 	}, Sim)
 end
 
@@ -163,8 +164,15 @@ function Sim.isPaused(self: Sim): boolean
 end
 
 local function newId(self: Sim): number
-	self.lastId = self.lastId % 65535 + 1
+	self.lastId += 1
 	return self.lastId
+end
+
+-- Osobny licznik: numer wroga ma w Snapshot 16 bitów, a same pociski mogą
+-- zużyć tyle numerów w jednej rundzie.
+local function newEnemyId(self: Sim): number
+	self.lastEnemyId = self.lastEnemyId % 65535 + 1
+	return self.lastEnemyId
 end
 
 -- XP i ulepszenia ---------------------------------------------------------
@@ -310,7 +318,7 @@ function Sim.spawnEnemy(self: Sim, kind: string, x: number, z: number): Enemy
 	local extraHp = if kind == "Boss" then Config.ExtraPlayerBossHp else Config.ExtraPlayerEnemyHp
 	hp *= 1 + extraHp * math.max(0, self:playerCount() - 1)
 	local enemy: Enemy = {
-		id = newId(self),
+		id = newEnemyId(self),
 		kind = kind,
 		def = def,
 		x = x,

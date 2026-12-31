@@ -27,6 +27,10 @@ local FALL_Y = -20
 local ARENA_MARGIN = 12
 local LOST_SECONDS = 2
 local LOBBY_RESPAWN_SECONDS = 1.5
+-- Pozycję postaci podaje klient, więc Sim przyjmuje ruch tylko trochę szybszy niż
+-- bieg. Niewykorzystany zapas z tylu sekund pokrywa zacięcia sieci.
+local SPEED_SLACK = 1.3
+local LAG_SECONDS = 2
 -- Postać upada kawałek na ziemię, więc wysocy gracze nie utkną w podłodze.
 local REVIVE_Y = 4
 
@@ -48,6 +52,7 @@ type Entry = {
 	loading: boolean,
 	deadFor: number,
 	outsideFor: number,
+	moveBudget: number,
 	openOffer: number?,
 	lastSerial: number,
 }
@@ -72,6 +77,7 @@ local function isUsable(entry: Entry): boolean
 	local humanoid, root = entry.humanoid, entry.root
 	return humanoid ~= nil
 		and root ~= nil
+		and entry.player.Character ~= nil
 		and not entry.died
 		and humanoid.Health > 0
 		and root:IsDescendantOf(workspace)
@@ -94,6 +100,7 @@ local function settle(entry: Entry)
 	entry.ready(where.X, where.Z)
 	entry.pending = false
 	entry.deadFor = 0
+	entry.moveBudget = Config.Player.speed * SPEED_SLACK * LAG_SECONDS
 end
 
 local function dropCharacter(entry: Entry)
@@ -383,17 +390,30 @@ local function feedPlayer(entry: Entry, sim: Sim.Sim, simPlayer: Sim.Player)
 	end
 	local position = root.Position
 	local half = Config.ArenaHalfSize
+	local topSpeed = simPlayer.stats.speed * SPEED_SLACK
+	if not sim:isPaused() then
+		entry.moveBudget = math.min(entry.moveBudget + topSpeed * STEP, topSpeed * LAG_SECONDS)
+	end
 	local reach = math.max(math.abs(position.X), math.abs(position.Z))
 	-- Tuż po przeniesieniu klient może jeszcze przysłać stare miejsce (lobby).
 	-- Porównanie jest fałszywe także dla NaN.
 	if reach <= half + ARENA_MARGIN and position.X == position.X and position.Z == position.Z then
 		entry.outsideFor = 0
-		simPlayer.x = math.clamp(position.X, -half, half)
-		simPlayer.z = math.clamp(position.Z, -half, half)
+		local dx = math.clamp(position.X, -half, half) - simPlayer.x
+		local dz = math.clamp(position.Z, -half, half) - simPlayer.z
+		local distance = math.sqrt(dx * dx + dz * dz)
+		if distance > 0 then
+			local move = math.min(distance, entry.moveBudget)
+			entry.moveBudget -= move
+			simPlayer.x += dx / distance * move
+			simPlayer.z += dz / distance * move
+		end
 	else
 		entry.outsideFor += STEP
 		if entry.outsideFor >= LOST_SECONDS then
-			moveTo(entry, World.getArenaSpawn(entry.slot))
+			local where = World.getArenaSpawn(entry.slot)
+			moveTo(entry, where)
+			simPlayer.x, simPlayer.z = where.X, where.Z
 		end
 	end
 end
@@ -518,6 +538,7 @@ local function onPlayerAdded(player: Player)
 		loading = false,
 		deadFor = 0,
 		outsideFor = 0,
+		moveBudget = 0,
 		openOffer = nil,
 		lastSerial = 0,
 	}

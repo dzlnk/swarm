@@ -16,19 +16,28 @@ local FULL_ASPECT = 0.85
 local MAX_ZOOM_OUT = 1.8
 
 local CHECK_SECONDS = 0.1
-local FADE_AMOUNT = 0.75
+local FADE_AMOUNT = 0.8
 local FADE_RATE = 5 -- pełne przejście trwa 1/5 s
-local MAX_BUILDING_SIZE = 70
--- Pudełko między postacią a kamerą: od wysokości 4 (nad ulicą) do 32 (nad dachami).
-local BLOCK_BOTTOM = 4
-local BLOCK_TOP = 32
+local LOW_TOP = 5 -- niższe rzeczy (auta, skrzynki, jezdnia) nie zasłaniają postaci
+local COVER_TOP = 7 -- dopiero taka wysokość zasłania całą postać
+local GROUP_MARGIN = 4.5 -- markizy i szyldy wystają poza przeszkodę
+local JOIN_GAP = 1
+local MAX_GROUP_SIZE = 46
+local WALL_PIECE = 20
+-- Budynek znika też wtedy, gdy zasłania tylko najbliższe otoczenie gracza.
+local SIDE_MARGIN = 3
+local BEHIND_MARGIN = 4
+local KEEP_MARGIN = 1.5 -- zapas przeciw migotaniu na granicy
 
 local SHAKE_SECONDS = 0.25
 local SHAKE_STUDS = 0.6
 
-type Fadeable = BasePart | Decal
-type Fade = {
-	items: { [Fadeable]: number }, -- wartość LocalTransparencyModifier sprzed zmiany
+type Box = { minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number }
+export type Group = {
+	parts: { BasePart },
+	guis: { SurfaceGui }, -- napisy nie reagują na przezroczystość części
+	covers: { Box },
+	area: Box, -- wspólny obrys covers
 	amount: number,
 	wanted: boolean,
 }
@@ -36,10 +45,7 @@ type Fade = {
 local CameraRig = {}
 
 local player = Players.LocalPlayer
-local fades: { [Instance]: Fade } = {}
-local fadeKeys: { [BasePart]: Instance } = {}
-local overlap = OverlapParams.new()
-overlap.FilterType = Enum.RaycastFilterType.Include
+local groups: { Group } = {}
 
 local state: Instance? = nil
 local active = false
@@ -84,105 +90,217 @@ local function chooseFollowed(phase: string)
 	end
 end
 
--- Cały budynek znika razem: szukamy najwyższego Modelu w Map, który nie jest
--- za duży. Dzięki temu jedna część nigdy nie należy do dwóch grup.
-local function fadeKeyOf(part: BasePart, map: Instance): Instance
-	local known = fadeKeys[part]
-	if known then
-		return known
-	end
-	local key: Instance = part
-	local ancestor = part.Parent
-	while ancestor and ancestor ~= map do
-		if ancestor:IsA("Model") then
-			local size = ancestor:GetExtentsSize()
-			if math.max(size.X, size.Z) <= MAX_BUILDING_SIZE then
-				key = ancestor
-			end
-		end
-		ancestor = ancestor.Parent
-	end
-	fadeKeys[part] = key
-	return key
+local function boxOf(part: BasePart): Box
+	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = part.CFrame:GetComponents()
+	local half = part.Size / 2
+	local hx = math.abs(r00) * half.X + math.abs(r01) * half.Y + math.abs(r02) * half.Z
+	local hy = math.abs(r10) * half.X + math.abs(r11) * half.Y + math.abs(r12) * half.Z
+	local hz = math.abs(r20) * half.X + math.abs(r21) * half.Y + math.abs(r22) * half.Z
+	return { minX = x - hx, maxX = x + hx, minY = y - hy, maxY = y + hy, minZ = z - hz, maxZ = z + hz }
 end
 
-local function newFade(key: Instance): Fade
-	local items: { [Fadeable]: number } = {}
-	local function add(instance: Instance)
-		if instance:IsA("BasePart") then
-			if instance.Transparency < 1 then
-				items[instance] = instance.LocalTransparencyModifier
+local function union(a: Box, b: Box): Box
+	return {
+		minX = math.min(a.minX, b.minX),
+		maxX = math.max(a.maxX, b.maxX),
+		minY = math.min(a.minY, b.minY),
+		maxY = math.max(a.maxY, b.maxY),
+		minZ = math.min(a.minZ, b.minZ),
+		maxZ = math.max(a.maxZ, b.maxZ),
+	}
+end
+
+-- Obrysy budynków z przeszkód: stykające się pudełka to jeden budynek,
+-- a długi mur wokół miasta dzielimy na odcinki.
+local function footprintsOf(obstacles: Instance?): { { Box } }
+	local result: { { Box } } = {}
+	local areas: { Box } = {}
+	for _, part in if obstacles then obstacles:GetDescendants() else {} do
+		if not part:IsA("BasePart") then
+			continue
+		end
+		local box = boxOf(part)
+		local sizeX, sizeZ = box.maxX - box.minX, box.maxZ - box.minZ
+		if math.max(sizeX, sizeZ) > MAX_GROUP_SIZE then
+			local nx, nz = math.ceil(sizeX / WALL_PIECE), math.ceil(sizeZ / WALL_PIECE)
+			for i = 0, nx - 1 do
+				for j = 0, nz - 1 do
+					local piece = table.clone(box)
+					piece.minX = box.minX + sizeX * i / nx
+					piece.maxX = box.minX + sizeX * (i + 1) / nx
+					piece.minZ = box.minZ + sizeZ * j / nz
+					piece.maxZ = box.minZ + sizeZ * (j + 1) / nz
+					table.insert(result, { piece })
+					-- Odcinki muru nie łączą się z niczym.
+					table.insert(areas, { minX = 0, maxX = math.huge, minY = 0, maxY = 0, minZ = 0, maxZ = 0 })
+				end
 			end
-		elseif instance:IsA("Decal") then
-			items[instance] = instance.LocalTransparencyModifier
+			continue
+		end
+		local boxes, area = { box }, box
+		local i = 1
+		while i <= #result do
+			local joined = union(area, areas[i])
+			local touches = false
+			if math.max(joined.maxX - joined.minX, joined.maxZ - joined.minZ) <= MAX_GROUP_SIZE then
+				for _, a in boxes do
+					for _, b in result[i] do
+						if
+							a.minX - b.maxX <= JOIN_GAP
+							and b.minX - a.maxX <= JOIN_GAP
+							and a.minZ - b.maxZ <= JOIN_GAP
+							and b.minZ - a.maxZ <= JOIN_GAP
+						then
+							touches = true
+						end
+					end
+				end
+			end
+			if touches then
+				table.move(result[i], 1, #result[i], #boxes + 1, boxes)
+				area = joined
+				table.remove(result, i)
+				table.remove(areas, i)
+				i = 1 -- większy budynek może teraz stykać się z wcześniejszymi
+			else
+				i += 1
+			end
+		end
+		table.insert(result, boxes)
+		table.insert(areas, area)
+	end
+	return result
+end
+
+-- Liczone raz: miasto się nie zmienia. `pause` rozkłada pracę na klatki.
+function CameraRig.buildGroups(map: Instance, pause: (() -> ())?): { Group }
+	local obstacles = map:FindFirstChild("Obstacles")
+	local footprints = footprintsOf(obstacles)
+	local byFootprint: { [number]: Group } = {}
+	local result: { Group } = {}
+	local checked = 0
+	for _, part in map:GetDescendants() do
+		if not part:IsA("BasePart") or part.Transparency >= 1 then
+			continue
+		end
+		if obstacles and part:IsDescendantOf(obstacles) then
+			continue
+		end
+		checked += 1
+		if pause and checked % 150 == 0 then
+			pause()
+		end
+		local box = boxOf(part)
+		local isLow = box.maxY < LOW_TOP
+		-- Okna parteru są niskie, ale wiszą na ścianie i muszą zniknąć razem z nią.
+		if isLow and box.minY < 1.2 then
+			continue
+		end
+		local x, z = (box.minX + box.maxX) / 2, (box.minZ + box.maxZ) / 2
+		local best, index = if isLow then 1 else GROUP_MARGIN, nil
+		for i, boxes in footprints do
+			for _, foot in boxes do
+				local dx = math.max(foot.minX - x, x - foot.maxX, 0)
+				local dz = math.max(foot.minZ - z, z - foot.maxZ, 0)
+				local distance = math.max(dx, dz)
+				if distance < best or (distance == best and not index) then
+					best, index = distance, i
+				end
+			end
+		end
+		-- Słupy, kable i belki są za cienkie, żeby coś zasłonić.
+		local sizes = { box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ }
+		table.sort(sizes)
+		local isCover = box.maxY >= COVER_TOP and sizes[2] >= 1.5
+		if not index and (not isCover or sizes[2] < 4) then
+			continue
+		end
+		local group = if index then byFootprint[index] else nil
+		if not group then
+			local new: Group = { parts = {}, guis = {}, covers = {}, area = box, amount = 0, wanted = false }
+			group = new
+			table.insert(result, new)
+			if index then
+				byFootprint[index] = new
+			end
+		end
+		assert(group)
+		table.insert(group.parts, part)
+		for _, child in part:GetChildren() do
+			if child:IsA("SurfaceGui") then
+				table.insert(group.guis, child)
+			end
+		end
+		if isCover then
+			group.area = if #group.covers == 0 then box else union(group.area, box)
+			table.insert(group.covers, box)
 		end
 	end
-	add(key)
-	for _, instance in if key:IsA("Model") then key:GetDescendants() else key:GetChildren() do
-		-- Część w części (bez Modelu) ma własną grupę.
-		if key:IsA("Model") or instance:IsA("Decal") then
-			add(instance)
+	for i = #result, 1, -1 do
+		if #result[i].covers == 0 then
+			table.remove(result, i)
 		end
 	end
-	return { items = items, amount = 0, wanted = true }
+	return result
+end
+
+-- Kamera patrzy zawsze pod tym samym kątem, więc promień od postaci do kamery
+-- na wysokości y jest o (y - FOCUS_Y) * SLOPE dalej na południe (+Z).
+local SLOPE = OFFSET.Z / OFFSET.Y
+local function hides(box: Box, x: number, z: number, extra: number): boolean
+	local side, behind = SIDE_MARGIN + extra, BEHIND_MARGIN + extra
+	return x > box.minX - side
+		and x < box.maxX + side
+		and z + (math.max(box.minY, FOCUS_Y) - FOCUS_Y) * SLOPE < box.maxZ
+		and z + (box.maxY - FOCUS_Y) * SLOPE > box.minZ - behind
+end
+
+function CameraRig.isHiding(group: Group, x: number, z: number): boolean
+	local extra = if group.wanted then KEEP_MARGIN else 0
+	if hides(group.area, x, z, extra) then
+		for _, box in group.covers do
+			if hides(box, x, z, extra) then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function findBlockers(position: Vector3?)
-	for _, fade in fades do
-		fade.wanted = false
-	end
-	local map = workspace:FindFirstChild("Map")
-	if not map or not position then
-		return
-	end
-	overlap.FilterDescendantsInstances = { map }
-	local direction = OFFSET.Unit
-	local bottom = Vector3.new(position.X, BLOCK_BOTTOM, position.Z)
-	local length = (BLOCK_TOP - BLOCK_BOTTOM) / direction.Y
-	local box = CFrame.lookAlong(bottom + direction * (length / 2), direction)
-	for _, part in workspace:GetPartBoundsInBox(box, Vector3.new(7, 3, length), overlap) do
-		if part.Transparency < 1 then
-			local key = fadeKeyOf(part, map)
-			local fade = fades[key]
-			if fade then
-				fade.wanted = true
-			else
-				fades[key] = newFade(key)
-			end
-		end
+	for _, group in groups do
+		group.wanted = position ~= nil and CameraRig.isHiding(group, position.X, position.Z)
 	end
 end
 
-local function applyFade(fade: Fade)
-	for item, original in fade.items do
-		-- Przy amount = 0 wraca dokładnie zapisana wartość.
-		item.LocalTransparencyModifier = if fade.amount == 0
-			then original
-			else math.max(original, fade.amount * FADE_AMOUNT)
+local function applyFade(group: Group)
+	for _, part in group.parts do
+		part.LocalTransparencyModifier = group.amount * FADE_AMOUNT
+	end
+	for _, gui in group.guis do
+		gui.Enabled = group.amount < 0.5
 	end
 end
 
 local function stepFades(dt: number)
-	for key, fade in fades do
-		local goal = if fade.wanted then 1 else 0
-		if fade.amount ~= goal then
-			local change = math.clamp(goal - fade.amount, -dt * FADE_RATE, dt * FADE_RATE)
-			fade.amount = math.clamp(fade.amount + change, 0, 1)
-			applyFade(fade)
-		end
-		if fade.amount == 0 and not fade.wanted then
-			fades[key] = nil
+	for _, group in groups do
+		local goal = if group.wanted then 1 else 0
+		if group.amount ~= goal then
+			local change = math.clamp(goal - group.amount, -dt * FADE_RATE, dt * FADE_RATE)
+			group.amount = math.clamp(group.amount + change, 0, 1)
+			applyFade(group)
 		end
 	end
 end
 
 local function clearFades()
-	for _, fade in fades do
-		fade.amount = 0
-		applyFade(fade)
+	for _, group in groups do
+		group.wanted = false
+		if group.amount > 0 then
+			group.amount = 0
+			applyFade(group)
+		end
 	end
-	table.clear(fades)
-	table.clear(fadeKeys)
 end
 
 local function takeCamera(camera: Camera)
@@ -212,6 +330,7 @@ local function useLobbyCamera(camera: Camera)
 end
 
 local function leaveRound(camera: Camera)
+	local last = focus
 	active = false
 	focus = nil
 	followed = nil
@@ -219,8 +338,9 @@ local function leaveRound(camera: Camera)
 	clearFades()
 	-- Zwykła kamera przejmuje kierunek patrzenia, więc nie zostawiamy widoku z góry.
 	local root = rootOf(player)
-	if root then
-		camera.CFrame = CFrame.lookAt(root.Position + Vector3.new(0, 6, 14), root.Position)
+	local position = if root then root.Position else last
+	if position then
+		camera.CFrame = CFrame.lookAt(position + Vector3.new(0, 6, 14), position)
 	end
 	useLobbyCamera(camera)
 end
@@ -304,6 +424,16 @@ function CameraRig.start()
 			end
 		end
 		lastHp = hp
+	end)
+
+	task.spawn(function()
+		-- Bez pełnego wczytania grupy powstałyby z kawałka miasta.
+		if not game:IsLoaded() then
+			game.Loaded:Wait()
+		end
+		groups = CameraRig.buildGroups(workspace:WaitForChild("Map"), function()
+			task.wait()
+		end)
 	end)
 
 	-- Zaraz po kamerze z PlayerModule, żeby nasze ustawienie było ostatnie.

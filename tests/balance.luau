@@ -111,6 +111,7 @@ end
 -- Ocenia 16 kierunków i postój: kara za bliskość wrogów i ściany, nagroda za kryształy.
 local function decide(sim: Sim.Sim, player: Sim.Player, bot: Bot): (number, number)
 	local limit = Config.ArenaHalfSize - 3
+	local nav = sim.nav
 	local near = {}
 	for _, enemy in sim.enemies do
 		local dx, dz = enemy.x - player.x, enemy.z - player.z
@@ -124,6 +125,10 @@ local function decide(sim: Sim.Sim, player: Sim.Player, bot: Bot): (number, numb
 		local distance = math.sqrt((gem.x - player.x) ^ 2 + (gem.z - player.z) ^ 2)
 		local value = if gem.heal then (if player.hp < player.stats.maxHp * 0.7 then 12 else 0) else math.min(gem.xp, 8)
 		local score = value / (distance + 6)
+		-- Kryształ za budynkiem kusi mniej, żeby bot nie stał z nosem w ścianie.
+		if score > gemScore and nav and not nav:isLineClear(1, player.x, player.z, gem.x, gem.z) then
+			score *= 0.2
+		end
 		if distance < 70 and score > gemScore then
 			gemX, gemZ, gemScore = gem.x, gem.z, score
 		end
@@ -137,8 +142,13 @@ local function decide(sim: Sim.Sim, player: Sim.Player, bot: Bot): (number, numb
 		end
 		local score = 0
 		for _, ahead in { 0.35, 0.9, 1.6 } do
-			local x = player.x + dirX * player.stats.speed * ahead
-			local z = player.z + dirZ * player.stats.speed * ahead
+			local reach = player.stats.speed * ahead
+			local x, z = player.x + dirX * reach, player.z + dirZ * reach
+			-- Za ścianę się nie przejdzie: bot ocenia miejsce, w którym naprawdę stanie.
+			if i > 0 and nav and not nav:isLineClear(1, player.x, player.z, x, z) then
+				reach = math.min(reach, math.max(0, nav:rayLength(player.x, player.z, dirX, dirZ, reach) - Config.Player.radius))
+				x, z = player.x + dirX * reach, player.z + dirZ * reach
+			end
 			for _, enemy in near do
 				local ex, ez = x - enemy.x, z - enemy.z
 				local gap = math.sqrt(ex * ex + ez * ez) - enemy.speed * ahead * 0.6 - enemy.reach
@@ -157,9 +167,9 @@ local function decide(sim: Sim.Sim, player: Sim.Player, bot: Bot): (number, numb
 			local after = math.sqrt((gemX - x) ^ 2 + (gemZ - z) ^ 2)
 			score += (before - after) / 9 * 0.5
 		end
-		if i > 0 and sim.nav then
+		if i > 0 and nav then
 			local reach = player.stats.speed * 0.4
-			if not sim.nav:isLineClear(1, player.x, player.z, player.x + dirX * reach, player.z + dirZ * reach) then
+			if not nav:isLineClear(1, player.x, player.z, player.x + dirX * reach, player.z + dirZ * reach) then
 				score -= 1.5
 			end
 		end

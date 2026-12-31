@@ -99,10 +99,12 @@ function WeaponFx.start()
 	local auraBatch = newBatch("Aura", Vector3.new(0.1, 1, 1), Color3.fromRGB(140, 220, 70), smooth)
 	auraBatch.template.Shape = Enum.PartType.Cylinder
 	auraBatch.template.Transparency = 0.75
-	local healBatch = newBatch("Heal", gemSize, Color3.fromRGB(80, 230, 110), neon)
-	local smallBatch = newBatch("XpSmall", gemSize, Color3.fromRGB(80, 170, 255), neon)
+	-- Kolory i progi XP takie same jak w src/server/GemView.luau.
+	local healBatch = newBatch("Heal", gemSize, Color3.fromRGB(255, 90, 120), neon)
+	local smallBatch = newBatch("XpSmall", gemSize, Color3.fromRGB(70, 180, 255), neon)
+	local tankBatch = newBatch("XpTank", gemSize, Color3.fromRGB(80, 230, 120), neon)
 	local mediumBatch = newBatch("XpMedium", gemSize, Color3.fromRGB(190, 100, 255), neon)
-	local largeBatch = newBatch("XpLarge", gemSize, Color3.fromRGB(255, 190, 60), neon)
+	local largeBatch = newBatch("XpLarge", gemSize, Color3.fromRGB(255, 190, 50), neon)
 
 	local bolts: { [number]: Bolt } = {}
 	local boltCount = 0
@@ -153,7 +155,7 @@ function WeaponFx.start()
 			return
 		end
 		for _, shot in message.shots or {} do
-			removeBolt(shot.id) -- numery wracają po 65535
+			removeBolt(shot.id)
 			if boltCount < MAX_BOLTS then
 				boltCount += 1
 				bolts[shot.id] = {
@@ -180,7 +182,8 @@ function WeaponFx.start()
 				batch = if taken.heal
 					then healBatch
 					elseif taken.xp >= 40 then largeBatch
-					elseif taken.xp >= 5 then mediumBatch
+					elseif taken.xp >= 10 then mediumBatch
+					elseif taken.xp >= 5 then tankBatch
 					else smallBatch,
 			})
 		end
@@ -272,8 +275,8 @@ function WeaponFx.start()
 				)
 			end
 			if stats.auraRadius > 0 then
-				-- Różne wysokości, żeby nakładające się aury nie migotały.
-				local part = put(auraBatch, CFrame.new(x, 0.2 + 0.04 * index, z) * LAY_FLAT)
+				-- Nad najwyższą podłogą mapy (0.5); różne wysokości, żeby aury nie migotały.
+				local part = put(auraBatch, CFrame.new(x, 0.52 + 0.04 * index, z) * LAY_FLAT)
 				local size = Vector3.new(0.1, stats.auraRadius * 2, stats.auraRadius * 2)
 				if part.Size ~= size then
 					part.Size = size
