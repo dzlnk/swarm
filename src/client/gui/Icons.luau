@@ -1,0 +1,55 @@
+--!strict
+-- Obrazki GUI. Po wgraniu arkuszy z assets/gui/sheets wpisz tu ich numery ("rbxassetid://...").
+-- Puste pole = zapasowe emoji (ikony) albo brak wzoru (tekstury).
+local IconMap = require("./IconMap")
+
+local Icons = {}
+
+Icons.Ids = {
+	icons1 = "",
+	icons2 = "",
+	icons3 = "",
+	icons4 = "",
+	arenas = "",
+	checker = "",
+	studs = "",
+	rays = "",
+	glow = "",
+} :: { [string]: string }
+
+local EMOJI: { [string]: string } = {
+	cash = "💵", star = "⭐", luck = "🍀", power = "💪", health = "❤️", shop = "🛒", sword = "⚔️", armor = "🛡️",
+	upgrades = "⬆️", backpack = "🎒", portal = "🌀", settings = "⚙️", gift = "🎁", play = "▶️", exit = "🚪",
+	skull = "💀", trophy = "🏆", lock = "🔒", check = "✅", info = "ℹ️", crown = "👑", robux = "💎",
+	money2 = "💵", exp2 = "⭐", luck2 = "🍀", moneyS = "💵", moneyM = "💰", moneyL = "🏦",
+	starter = "🎁", hunter = "🧪", legend = "👑", chest = "🧰", chest_open = "✨", clock = "⏰",
+	potion = "🧪", medal = "🏅", revive = "❤️", people = "👥",
+	up_damage = "💥", up_rate = "⚡", up_pierce = "🎯", up_blades = "🌪️", up_aura = "☣️", up_hp = "❤️",
+	up_regen = "🌿", up_armor = "🛡️", up_speed = "👟", up_pickup = "🧲", up_heal = "🩹", up_reach = "⚔️", up_bolts = "🔮", up_lifesteal = "🩸", up_crit = "🎯",
+}
+
+function Icons.has(name: string): boolean
+	return IconMap[name] ~= nil
+end
+
+function Icons.emoji(name: string): string
+	return EMOJI[name] or (if string.sub(name, 1, 5) == "boss_" then "👹" else "")
+end
+
+-- Ustawia obrazek; false, gdy arkusz nie jest jeszcze wgrany.
+function Icons.set(image: any, name: string): boolean
+	local entry = IconMap[name]
+	local id = if entry then Icons.Ids[entry[1]] else Icons.Ids[name]
+	if not id or id == "" then
+		image.Image = ""
+		return false
+	end
+	image.Image = id
+	if entry then
+		image.ImageRectOffset = Vector2.new(entry[2], entry[3])
+		image.ImageRectSize = Vector2.new(entry[4], entry[5])
+	end
+	return true
+end
+
+return Icons
