@@ -55,7 +55,11 @@ class Motion:
     """limbs: {'@FootR': (upper, lower, end or None, tip point if no end, pole)}; target key = (x, y, z, rx, ry, weight), offsets from the rest point.
     aims: {'@Staff': 'Staff'} world orientation (rx, ry, rz, 0, 0, weight). springs: {seg: (tip vector, Hz, damping, gravity 0..1, max angle)}."""
     FPS = 60
-    def __init__(s, m, limbs=None, aims=None, springs=None): s.m, s.limbs, s.aims, s.springs, s.ref = m, limbs or {}, aims or {}, springs or {}, None
+    def __init__(s, m, limbs=None, aims=None, springs=None, held=None):
+        """held: {seg: (limb target, pre-rotation)}: a prop that is parented to the body but follows the grip point of that limb."""
+        s.held = held or {}; cache = {}; raw = m.tracks
+        m.tracks = lambda c: cache[c] if c in cache else cache.setdefault(c, raw(c))
+        s.m, s.limbs, s.aims, s.springs, s.ref = m, limbs or {}, aims or {}, springs or {}, None
     def clip(s, name, dur, keys, loop=False, events=None, free=(False, False)):
         m = s.m; tr = {}
         for t, e, p in sorted(keys, key=lambda k: k[0]):
@@ -76,11 +80,15 @@ class Motion:
                 if end: s._set(pose, end, Rl.T @ _mix(W[end][0], rotm((v[3], v[4], 0)).astype(float), w), prev)
             for tg, sg in s.aims.items():
                 if tg not in tr: continue
-                v = sample(tr[tg], t, dur, loop); W = m.world(pose); PR = W[m.segs[sg].parent][0]; s._set(pose, sg, PR.T @ _mix(W[sg][0], rotm(v[:3]).astype(float), v[5]), prev)
+                v = sample(tr[tg], t, dur, loop); W = m.world(pose); PR, PT = W[m.segs[sg].parent]; G = rotm(v[:3]).astype(float)
+                if sg in s.held:
+                    lb, pre = s.held[sg]; lo, tip = s.limbs[lb][1], np.array(s.limbs[lb][3], float); G = G @ rotm(pre).astype(float); g = W[lo][0] @ tip + W[lo][1]
+                    pose[sg] = np.r_[0, 0, 0, PR.T @ (g - PT) - m.segs[sg].pivot]
+                s._set(pose, sg, PR.T @ _mix(W[sg][0], G, 1 if sg in s.held else v[5]), prev)
             P.append(pose)
         baked = {b for tg in tr if tg in s.limbs for b in s.limbs[tg][:3] if b} | {s.aims[tg] for tg in tr if tg in s.aims}
         # springs, parents first (dict order)
-        for sg, (vec, hz, damp, grav, lim) in s.springs.items():
+        for sg, (vec, hz, damp, grav, lim, *fl) in s.springs.items():
             S = m.segs[sg]; vec = np.array(vec, float); ln = np.linalg.norm(vec); x = vel = None; dt = dur / n; sub = max(2, round(160 * dt)); om = 2 * math.pi * hz; tw = []; base = []
             for pose in P:
                 PR, PT = m.world(pose)[S.parent]; a = pose.get(sg, np.zeros(6)); piv = PR @ (S.pivot + a[3:]) + PT; d = PR @ rotm(a[:3]).astype(float) @ vec; tw.append((PR, piv, d, a))
@@ -96,6 +104,8 @@ class Motion:
                     vel += (om * om * (g - x) - 2 * damp * om * vel) * h; x = x + vel * h
                 pg = goal; u = _n(x - piv); dd = _n(d); ang = math.degrees(math.acos(max(-1, min(1, u @ dd))))
                 if ang > lim: u = _n(_mix(np.eye(3), align(dd, u), lim / ang) @ dd)
+                if fl and piv[1] > -1 and piv[1] + u[1] * ln < fl[0]:                    # lies on the ground instead of sinking in
+                    y = max(-1, min(1, (fl[0] - piv[1]) / ln)); q = np.array((u[0], 0, u[2])); q = _n(q if np.linalg.norm(q) > .05 else np.array((.4, 0, -1.))); u = q * math.sqrt(1 - y * y); u[1] = y; x = piv + u * ln; vel *= .9
                 res[i] = PR.T @ align(dd, u) @ PR @ rotm(a[:3]).astype(float)
             for i, pose in enumerate(P): s._set(pose, sg, res[i], prev, first=i == 0)
             baked.add(sg)
@@ -161,3 +171,15 @@ def montage(m, clips, n=7, yaw=45, size=(230, 250), path=None, **kw):
 def audit(m):
     """Lowest point after the start of every clip."""
     for c in m.clips: L = low(m, c, 24); q = min(L, key=lambda x: x[2]); print('  %-7s lowest %s, first/last %s %s' % (c, q, L[0][2], L[-1][2]))
+
+def slab(c, size, rot=(0, 0, 0), seed=0, chip=.5, r=.12, rough=.12, n=4):
+    """Broken concrete or road slab: box with chipped corners and rough faces."""
+    R = np.random.RandomState(seed); c = v3(c); h = v3(size) / 2; b = box(c, size, r).displace(noise(1.1, 2, seed), rough); cr = R.permutation(8)[:n]
+    for i in cr:
+        s = v3([1 if i >> k & 1 else -1 for k in range(3)]); nn = s * v3(R.uniform(.35, 1, 3)); nn /= np.linalg.norm(nn); d0 = float((c + s * h) @ nn) - chip * R.uniform(.5, 1.3) * float(min(h)) ** .5; b = b.cut(Shape(lambda P, nn=nn, d0=d0: d0 - P @ nn, b.lo, b.hi), .04)
+    return b.rot(*rot, about=c)
+def onto(d, pts, axis=2, start=-9., out=.0):
+    """Project points along an axis onto the surface of d (for glowing cracks)."""
+    P = v3(pts).copy(); s = -1. if start > 0 else 1.; P[:, axis] = start
+    for _ in range(90): P[:, axis] += s * np.maximum(np.minimum(d(P), .5) * .7, .004) * (d(P) > .004)
+    P[:, axis] -= s * out; return [tuple(x) for x in P.tolist()]

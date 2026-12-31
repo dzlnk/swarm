@@ -37,7 +37,7 @@ class Rig:
     def hold(s, pose, prop, parent, orient):
         """Local angles that give a hand-held prop (child of parent) a world orientation (rx, ry, rz)."""
         W = s.m.world({k: np.array(tuple(v) + (0,) * (6 - len(v)), float) for k, v in pose.items() if k[0] != '@'}); return tuple(euler(W[parent][0].T @ rotm(orient)))
-    def clip(s, name, dur, keys, loop=False, events=None, lag=None, shake=(), fps=30, dense=None):
+    def clip(s, name, dur, keys, loop=False, events=None, lag=None, shake=(), fps=30, dense=None, only=None, quat=(), unroll=()):
         """lag = {seg: seconds later}; shake = [(t0, t1, hz, decay, {seg: amplitudes})]; dense = f(t, pose) -> pose, sampled at fps."""
         m = s.m; zero = (0,) * 6
         if not loop: keys = [(0, 'spline', {**{n: zero for n in ('@R', '@L')}, **s.base})] + [k for k in keys]
@@ -47,7 +47,18 @@ class Rig:
                 l = tr.setdefault(b, []); v = np.array(tuple(v) + (0,) * (6 - len(v)), float)
                 if l and abs(l[-1][0] - t) < 1e-6: l[-1] = (t, e, v)
                 else: l.append((t, e, v))
-        from kit import sample
+        from kit import sample, EASES
+        for b in unroll:                                                                        # nearest equivalent angles from key to key
+            for i in range(1, len(tr.get(b, []))): t, e, v = tr[b][i]; tr[b][i] = (t, e, np.r_[euler(rotm(v[:3]).astype(float), tr[b][i - 1][2]), v[3:]])
+        for b in quat:                                                                          # shortest-arc turning instead of angle by angle
+            ks = tr.get(b, [])
+            if len(ks) < 2: continue
+            from scipy.spatial.transform import Rotation as Ro, Slerp
+            l = [(0, 'spline', ks[0][2])]
+            for (t0, _, a), (t1, e, c) in zip(ks, ks[1:]):
+                n = max(1, round((t1 - t0) * 20)); sl = Slerp([0, 1], Ro.from_matrix([rotm(a[:3]), rotm(c[:3])]))
+                for i in range(1, n + 1): x = EASES['smooth' if e == 'spline' else e](i / n); l.append((t0 + (t1 - t0) * i / n, 'linear', np.r_[euler(sl(min(1, max(0, x))).as_matrix(), l[-1][2]), a[3:] + (c[3:] - a[3:]) * x]))
+            tr[b] = l
         for b in ('@R', '@L'): tr.setdefault(b, [(0, 'spline', np.zeros(6))])
         for b, d in (lag or {}).items():
             if b not in tr or len(tr[b]) < 2: continue
@@ -78,7 +89,7 @@ class Rig:
                     l = legs[b + d]; l.append((t, 'spline', np.r_[euler(L, l[-1][2] if l else None), 0, 0, 0]))
             if dense:
                 for b, v in pose.items():
-                    if b[0] != '@' and b not in legs: full.setdefault(b, []).append((t, 'spline', v))
+                    if b[0] != '@' and b not in legs and (only is None or b in only): full.setdefault(b, []).append((t, 'spline', v))
         for b, l in legs.items(): tr[b] = thin(l, dur, loop)
         for b, l in full.items(): tr[b] = thin(l, dur, loop)
         if worst > .15: print('  %s: foot out of reach by %.2f' % (name, worst))

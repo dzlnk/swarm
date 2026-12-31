@@ -5,7 +5,7 @@ m = Monster('Plague', 16, dict(coat='#553a86', coat2='#382461', trim='#8a5bc4', 
 G = '#8dff2a'; V = '#c13dff'
 
 # --- torso -------------------------------------------------------------------------------------
-t = m.seg('Torso', None, (0, 6.6, 0), 3300, .062)
+t = m.seg('Torso', None, (0, 6.6, 0), 3250, .062)
 t.add(cap((0, 6.7, 0), (0, 9.6, .1), 1.3, 1.8), 'coat').add(cap((-1.5, 10.0, .2), (1.5, 10.0, .2), 1.08), 'coat', .6).add(egg((0, 10.2, .95), (1.7, 1.35, 1.2)), 'coat', .5)
 t.add(cone((0, 7.2, 0), (0, 4.6, 0), 1.25, 1.42, .1), 'robe', .1).add(coat(0, 181, 6.2, 2.7, 1.2, 1.95, .3, 7, .16, .4, 2.6, 1.3, 9, .92, 1.), 'robe', .05)
 t.add(cap((0, 10.9, -.2), (0, 11.7, -.75), .8, .72), 'robe', .1)
@@ -82,7 +82,7 @@ le = m.seg('Lens', 'Head', EY[:1] * 0 + (0, 12.95, -2.2), 200, .035, glow=G); le
 lv = m.seg('LensRing', 'Head', (0, 12.95, -2.2), 260, .035, glow=V); lv.add(ring((.68, 12.95, -2.31), .385, .06, 'z').rot(*eyr, about=EY).both(), 'bone')
 
 # --- hat ------------------------------------------------------------------------------------------
-ha = m.seg('Hat', 'Head', (0, 13.6, -.8), 1450, .055)
+ha = m.seg('Hat', 'Head', (0, 13.6, -.8), 1360, .055)
 def brim(P):
     x, z = P[:, 0], P[:, 2] + .95; r = np.sqrt(x * x + z * z); a = np.arctan2(x, -z); R = 3.15 + .12 * np.sin(5 * a + 1) - .55 * np.exp(-((a - 1.15) / .13) ** 2) - .3 * np.exp(-((a + 2.2) / .09) ** 2)
     y = 13.95 - .05 * r * r + .10 * np.sin(3 * a + .6) * (r / 3) ** 2 - .035 * x * x * (np.abs(x) > 0) + .16 * np.exp(-((r - 2.9) / .5) ** 2) + .06 * z * (r / 3)
@@ -120,9 +120,9 @@ for z in (-.58, -.12, .34):
     f.add(curve([(2.86, 4.75, z), (3.02, 4.3, z), (2.86, 3.88, z), (2.5, 3.8, z)], [.25, .22, .2, .18], 8), 'skin', .06).add(ball((3.03, 4.3, z), .25), 'skin2', .05)
     f.add(curve([(2.55, 3.8, z), (2.22, 3.86, z), (1.98, 4.2, z)], [.18, .14, .025], 6), 'claw', .01)
 f.add(curve([(2.5, 4.95, -.4), (2.14, 4.65, -.55), (2.1, 4.2, -.45)], [.24, .2, .16], 6), 'skin', .06).add(curve([(2.1, 4.25, -.45), (2.2, 3.95, -.42), (2.45, 3.74, -.36)], [.16, .12, .025], 5), 'claw', .01)
-# --- staff: modelled upright, laid forward in the rest pose, so that a raised forearm holds it upright
-GR = (2.55, 4.25, -.15); lay = lambda s: s.move(*GR).rot(-90, 0, 0, GR)
-s = m.seg('Staff', 'ForeR', GR, 1000, .05, atlas=1)
+# --- staff: stands upright beside the body in the rest pose, child of the torso; the baked clips keep it in the right hand
+GR = (2.55, 4.25, -.15); PO = (4.5, 6.6, -3.6); lay = lambda s: s.move(*PO)
+s = m.seg('Staff', 'Torso', PO, 1000, .05, atlas=1)
 wd = curve([(0, -6.2, 0), (.1, -3.5, .06), (-.06, 0, 0), (.08, 3.2, -.05), (0, 6.0, 0)], [.21, .25, .23, .27, .32], 12).displace(noise(2.2, 1, 2), .05); s.add(lay(wd), 'wood')
 s.add(lay(curve([(0, 5.8, 0), (.35, 7.3, .5), (.1, 8.8, .35), (-.0, 9.5, -.8), (0, 9.0, -2.0), (0, 8.2, -2.25), (0, 7.75, -1.75)], [.32, .3, .27, .25, .22, .16, .07], 18)), 'wood', .06)
 s.add(lay(curve([(.05, 6.0, .1), (-.55, 6.9, .45), (-.35, 8.0, .75), (-.7, 8.9, .9)], [.2, .17, .13, .03], 9)), 'wood', .05)
@@ -130,9 +130,9 @@ for y in (5.7, 1.0, -1.15, -5.0): s.add(lay(cyl((0, y - .16, 0), (0, y + .16, 0)
 s.add(lay(cone((0, -5.9, 0), (0, -7.3, 0), .3, .03)), 'brass', .02)
 s.add(lay(ring((0, 8.62, -2.0), .2, .07, 'x')), 'brass', .01)
 s.add(lay(egg((0, 6.45, -.35), (.5, .55, .52)).join(curve([(0, 6.4, -.8), (0, 6.2, -1.35), (0, 5.8, -1.75)], [.3, .2, .04], 6), .15)), 'mask', .02).cut(lay(ball((.32, 6.55, -.68), .17).both()), 'dark', .03)
-s.paint(stripes(2.2, 'z', .35, .8), 'wood2', amount=.8)
-HK = tuple(np.array(GR) + (0, 8.42, -2.0)); piv = tuple((rotm((-90, 0, 0)) @ (np.array(HK) - GR) + GR).tolist())
-l = m.seg('Lantern', 'Staff', piv, 950, .045, atlas=1); c = (0, 8.42, -2.0); L = lambda s: lay(s.move(*c))
+s.paint(stripes(2.2, 'y', .35, .8), 'wood2', amount=.8)
+piv = tuple((np.array(PO) + (0, 8.42, -2.0)).tolist())
+l = m.seg('Lantern', 'Staff', piv, 850, .045, atlas=1); c = (0, 8.42, -2.0); L = lambda s: lay(s.move(*c))
 l.add(L(ring((0, -.12, 0), .2, .07, 'z')), 'brass').add(L(cone((0, -.35, 0), (0, -.95, 0), .2, .95, .06)), 'brass', .02).add(L(cyl((0, -.88, 0), (0, -1.08, 0), 1.02, .06)), 'brass2', .01)
 l.add(L(cyl((0, -2.72, 0), (0, -2.95, 0), .98, .06)), 'brass2', .01).add(L(cone((0, -2.9, 0), (0, -3.5, 0), .8, .08, .05)), 'brass', .02)
 l.add(L(polar(curve([(0, -.95, -.86), (0, -1.8, -1.04), (0, -2.8, -.86)], .095, 6), 6)), 'brass', .02).add(L(cone((0, -2.75, 0), (0, -2.2, 0), .7, .35, .05)), 'brass2', .02)
@@ -168,14 +168,14 @@ for k in 'RL': xf(m.segs['Leg' + k], 1.15, (0, 0, 0), (.25 if k == 'R' else -.25
 for n in ('Head', 'Jaw', 'Lens', 'LensRing', 'Hat'): xf(m.segs[n], 1.14, (0, 11.6, -.7), (0, -.62, -.35))
 SH = np.array((2.05, 10.15, .1)); mv = np.array((1.1, .1, 0)); AS = 1.22
 for n in ('ArmR', 'ArmL', 'ForeR', 'ForeL'): k = 1 if n[-1] == 'R' else -1; xf(m.segs[n], AS, SH * (k, 1, 1), mv * (k, 1, 1))
-for n in ('Staff', 'Lantern', 'LanternGlow'): xf(m.segs[n], 1.04, GR, (np.array(GR) - SH) * (AS - 1) + mv)
+for n in ('Staff', 'Lantern', 'LanternGlow'): xf(m.segs[n], 1.04, PO)
 
 # --- motion ------------------------------------------------------------------------------------------------------
-PAN = dict(CoatFR=36, CoatFL=-36, CoatSR=92, CoatSL=-92, CoatBR=153, CoatBL=-153); LB = 7.3 * 1.04; G0 = m.segs['Staff'].pivot.astype(float)
+PAN = dict(CoatFR=36, CoatFL=-36, CoatSR=92, CoatSL=-92, CoatBR=153, CoatBL=-153); LB = 7.3 * 1.04; G0 = (np.array(GR) - SH) * AS + SH + mv
 GL = tuple((np.array((-2.6, 4.2, -.2)) - SH * (-1, 1, 1)) * AS + SH * (-1, 1, 1) + mv * (-1, 1, 1))
-sp = {'Hat': ((0, 3, 0), 2.6, .3, 0, 14), 'LegR': ((0, -4.5, 0), .9, .4, .55, 55), 'LegL': ((0, -4.5, 0), .8, .4, .55, 55), 'Lantern': ((0, 0, 1.9), .85, .16, 1, 150)}
+sp = {'Hat': ((0, 3, 0), 2.6, .3, 0, 14), 'LegR': ((0, -4.5, 0), .9, .4, .55, 55), 'LegL': ((0, -4.5, 0), .8, .4, .55, 55), 'Lantern': ((0, -1.9, 0), .85, .16, 1, 150)}
 for n_, a_ in PAN.items(): q_ = math.radians(a_); sp[n_] = ((2.2 * math.sin(q_), -5.5, -2.2 * math.cos(q_)), .95 + .1 * math.cos(q_ * 3), .36, .3, 70)
-M = Motion(m, limbs={'@HandR': ('ArmR', 'ForeR', None, tuple(G0), (.55, 0, 1)), '@HandL': ('ArmL', 'ForeL', None, GL, (-.55, 0, 1))}, aims={'@Staff': 'Staff'}, springs=sp)
+M = Motion(m, limbs={'@HandR': ('ArmR', 'ForeR', None, tuple(G0), (.55, 0, 1)), '@HandL': ('ArmL', 'ForeL', None, GL, (-.55, 0, 1))}, aims={'@Staff': 'Staff'}, springs=sp, held={'Staff': ('@HandR', (-90, 0, 0))})
 def st(x, y, z, rx=90, ry=0, spin=0):
     """Staff by its lower tip in the world; rx 90 = upright, less = leaning forward; ry turns the lean. The right hand follows."""
     d = rotm((rx, ry, 0)).astype(float) @ np.array((0, 0, -1.)); h = np.array((x, y, z)) + d * LB - G0; return {'@HandR': (*h, 0, 0, 1), '@Staff': (rx, ry, spin, 0, 0, 1)}
