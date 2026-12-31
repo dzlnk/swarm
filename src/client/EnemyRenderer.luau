@@ -123,6 +123,36 @@ local function buildDefault(name: string): Template
 	return { model = model, offset = CFrame.new(0, 3 * scale, 0), custom = false }
 end
 
+-- Ręce wyciągnięte do przodu, jak u zombie. Działa dla postaci R6 i R15.
+local function raiseArms(model: Model, root: BasePart)
+	for _, names in {
+		{ "Left Arm", "LeftUpperArm", "LeftLowerArm", "LeftHand" },
+		{ "Right Arm", "RightUpperArm", "RightLowerArm", "RightHand" },
+	} do
+		local shoulder: CFrame? = nil
+		for _, name in names do
+			local part = model:FindFirstChild(name)
+			if part and part:IsA("BasePart") then
+				local pivot = shoulder
+					or CFrame.new(part.CFrame * Vector3.new(0, part.Size.Y * 0.4, 0)) * root.CFrame.Rotation
+				shoulder = pivot
+				part.CFrame = pivot * CFrame.Angles(math.rad(80), 0, 0) * pivot:ToObjectSpace(part.CFrame)
+			end
+		end
+	end
+end
+
+-- Zwykłe ubrania (Shirt, Pants) widać tylko na modelu z Humanoidem, więc wtedy go
+-- zostawiamy, ale bez chodzenia, fizyki i paska zdrowia.
+local function quietHumanoid(humanoid: Humanoid)
+	humanoid.EvaluateStateMachine = false
+	humanoid.RequiresNeck = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid:ClearAllChildren()
+end
+
 local function prepareCustom(source: Model): Template?
 	local model = source:Clone()
 	local root = model.PrimaryPart
@@ -131,10 +161,15 @@ local function prepareCustom(source: Model): Template?
 		model:Destroy()
 		return nil
 	end
+	local dressed = model:FindFirstChildWhichIsA("Clothing", true) ~= nil
+		or model:FindFirstChildWhichIsA("ShirtGraphic", true) ~= nil
+	raiseArms(model, root)
 	local parts: { BasePart } = {}
 	for _, item in model:GetDescendants() do
 		if item:IsA("BasePart") then
 			table.insert(parts, item)
+		elseif item:IsA("Humanoid") and dressed then
+			quietHumanoid(item)
 		elseif
 			item:IsA("LuaSourceContainer")
 			or item:IsA("Humanoid")

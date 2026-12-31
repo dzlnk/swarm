@@ -43,4 +43,6 @@ Kryształy XP to Part-y w `Workspace.Gems`, tworzone przez serwer.
 `CameraRig`, `Hud`, `UpgradeCards`.
 
 Własny model wroga: włóż `Model` o nazwie `Walker`, `Runner`, `Tank` lub `Boss` z ustawionym
-`PrimaryPart` do `ReplicatedStorage.EnemyModels`. Przód modelu to przód `PrimaryPart`.
+`PrimaryPart` do `ReplicatedStorage.EnemyModels`. Przód modelu to przód `PrimaryPart`. Skrypty i stawy są usuwane,
+a ręce postaci R6 i R15 podnoszą się do przodu. Rozmiar ustaw w samym modelu. Gdy modelu brak, gra
+rysuje zombie z klocków. Modele w `EnemyModels` są tylko w projekcie Roblox, a nie w tym repozytorium.
