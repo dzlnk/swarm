@@ -429,7 +429,7 @@ end
 function Kit.ribbon(parent: Instance, text: string, color: Color3, width: number)
 	local holder = Kit.new("Frame", {
 		Name = "Ribbon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, 6),
-		Size = UDim2.fromOffset(width, 30), Rotation = 2, ZIndex = 6, Parent = parent,
+		Size = UDim2.fromOffset(width, 30), ZIndex = 6, Parent = parent,
 	})
 	for side = 0, 1 do
 		local tail = Kit.new("Frame", {
