@@ -3,6 +3,7 @@
 -- Klientowi nie wierzymy w nic: każda akcja sprawdza typ, cenę i posiadanie.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -40,12 +41,17 @@ local MAX_BOOST_SECONDS = 1e7
 local BOOST_NAMES: { [string]: string } = { money2 = "2x Money", exp2 = "2x EXP", luck2 = "2x Luck" }
 -- W czasie rundy licznik wzmocnień wysyłamy co tyle sekund, a nie co krok.
 local BOOST_SEND_SECONDS = 5
+local POLICY_RETRY_SECONDS = 60
 
 local random = Random.new()
 local started = false
 local listeners: { (Player) -> () } = {}
 -- Ułamki dolarów, które jeszcze nie złożyły się na całego.
 local cents: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Szczęście za Robuxy to dla Robloxa płatna losowość, w części krajów zakazana.
+-- true = zakazana, false = wolno, brak wpisu = jeszcze nie wiadomo.
+local luckRestricted: { [Player]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function short(value: number): string
 	for _, unit in { { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
@@ -276,6 +282,37 @@ end
 
 local actions: { [string]: (Player, Profile, any) -> (boolean, string?) } = {}
 
+-- Pyta Roblox do skutku albo do wyjścia gracza (czeka). Wołane raz, po wejściu.
+function Economy.checkPolicy(player: Player)
+	local delay = 2
+	while player.Parent == Players do
+		local ok, result = pcall(function(): any
+			return PolicyService:GetPolicyInfoForPlayerAsync(player).ArePaidRandomItemsRestricted
+		end)
+		if ok and type(result) == "boolean" then
+			luckRestricted[player] = result
+			if result then
+				player:SetAttribute("NoPaidLuck", true)
+			end
+			return
+		end
+		if delay == 2 then
+			warn(`Economy: policy of {player.UserId} is unknown: {result}`)
+		end
+		task.wait(delay)
+		delay = math.min(delay * 2, POLICY_RETRY_SECONDS)
+	end
+end
+
+local function sellsLuck(product: Products.Product): boolean
+	for _, part in product.rewards do
+		if part.boost == "luck2" then
+			return true
+		end
+	end
+	return false
+end
+
 function actions.buy(player, profile, id)
 	local item = if type(id) == "string" then Items.ById[id] else nil
 	if not item then
@@ -321,6 +358,10 @@ function actions.perma(player, profile, id)
 	local perma = if type(id) == "string" then Perma.ById[id] else nil
 	if not perma then
 		return false, "Unknown upgrade"
+	end
+	-- Pieniądze gry też można kupić za Robuxy.
+	if perma.id == "luck" and luckRestricted[player] then
+		return false, "Not available in your region"
 	end
 	local level = profile.perma[perma.id] or 0
 	local price = Perma.price(perma.id, level)
@@ -395,6 +436,9 @@ function actions.robux(player, profile, key)
 	-- Karnety wymagałyby osobnego sprawdzania własności; na razie ich nie ma.
 	if product.id == 0 or product.type ~= "product" then
 		return false, "Coming soon"
+	end
+	if sellsLuck(product) and luckRestricted[player] ~= false then
+		return false, "Not available in your region"
 	end
 	if not profile.saved then
 		return false, "Saving is unavailable right now, try again later"

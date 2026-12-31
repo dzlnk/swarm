@@ -328,7 +328,7 @@ methods.WorldRoot = {
 }
 methods.Workspace = {
 	GetServerTimeNow = function()
-		return 1.7e9 + clock.now
+		return clock.epoch + clock.now
 	end,
 }
 defaults.Camera = { ViewportSize = Vector2.new(1280, 720) }
@@ -336,7 +336,7 @@ defaults.Camera = { ViewportSize = Vector2.new(1280, 720) }
 -- Postać i gracze -------------------------------------------------------------------
 
 events("Humanoid", { "Died", "HealthChanged", "StateChanged", "Running", "Jumping", "Touched" })
-defaults.Humanoid = { Health = 100, MoveDirection = Vector3.zero }
+defaults.Humanoid = { Health = 100, MoveDirection = Vector3.zero, Sit = false, PlatformStand = false, FloorMaterial = Enum.Material.Plastic }
 getters.Humanoid = {
 	RootPart = function(self)
 		return self.Parent and self.Parent:FindFirstChild("HumanoidRootPart")
@@ -476,6 +476,15 @@ defaults.GuiService = { ReducedMotionEnabled = false, PreferredTransparency = 1,
 methods.GuiService = {
 	GetGuiInset = function()
 		return Vector2.new(0, 58), Vector2.zero
+	end,
+	Select = function(self, parent)
+		need(parent, "Instance", "GuiService:Select")
+		if not rec(parent).info.isA.GuiObject and not rec(parent).info.isA.LayerCollector then
+			error("GuiService:Select: oczekiwano elementu GUI", 2)
+		end
+		I.raw(self, "SelectedObject", find(I.descendants(parent), function(item)
+			return rec(item).info.isA.GuiButton and item.Selectable and item.Visible
+		end))
 	end,
 	IsTenFootInterface = function()
 		return false
@@ -646,6 +655,7 @@ methods.ContentProvider = {
 	end,
 }
 methods.SoundService = { PlayLocalSound = function() end }
+methods.Trail = { Clear = function() end }
 methods.ParticleEmitter = { Emit = function() end, Clear = function() end }
 
 local function mix(from: any, to: any, alpha: number): any
@@ -711,7 +721,7 @@ methods.TweenBase = {
 
 methods.HttpService = {
 	GenerateGUID = function(_, wrap)
-		local id = string.format("%08X-0000-4000-8000-%012X", math.random(0, 2 ^ 31), math.random(0, 2 ^ 31))
+		local id = string.format("%08X-0000-4000-8000-%012X", math.random(0, 2 ^ 31 - 1), math.random(0, 2 ^ 31 - 1))
 		return if wrap == false then id else `\{{id}}`
 	end,
 }
@@ -858,6 +868,14 @@ defaults.Pages = { IsFinished = true }
 methods.Pages = {
 	GetCurrentPage = function(self)
 		return rec(self).page
+	end,
+}
+types.policy = { ArePaidRandomItemsRestricted = false } :: { [string]: any }
+methods.PolicyService = {
+	GetPolicyInfoForPlayerAsync = function(_, player)
+		need(player, "Instance", "GetPolicyInfoForPlayerAsync")
+		clock.task.wait(0.2)
+		return table.clone(types.policy)
 	end,
 }
 methods.UserService = {

@@ -58,6 +58,9 @@ local inbox: { [Client]: { [string]: { any } } } = {}
 local idle: { [Client]: boolean } = {} -- bot stoi i niczego nie wybiera
 local offers: { [Client]: { serial: number, ids: { string } } } = {}
 local sims: { any } = {}
+local mortal = false
+local played = 0 -- sekundy gry na poprzednich serwerach
+local verbose = process.args[2] == "v" -- wypisuje przyrosty instancji
 
 local function last(client: Client, name: string): any
 	local list = inbox[client][name]
@@ -72,7 +75,16 @@ local function noticed(client: Client, text: string): boolean
 	return false
 end
 
--- Boty: chodzą po kryształy, uciekają bossom i biorą pierwsze ulepszenie.
+local function simOf(client: Client): any
+	for i = #sims, 1, -1 do
+		if sims[i].players[client.player.UserId] then
+			return sims[i]
+		end
+	end
+	return nil
+end
+
+-- Boty: chodzą po kryształy, patrzą na najbliższego wroga i biorą pierwsze ulepszenie.
 local function bot(client: Client)
 	if idle[client] then
 		return
@@ -89,18 +101,28 @@ local function bot(client: Client)
 		return
 	end
 	local flat = Vector3.new(1, 0, 1)
+	local position = root.Position
 	local best, distance = nil, 90
 	for _, gem in service(World.server, "Workspace").Gems:GetChildren() do
-		local gap = (gem.Position - root.Position) * flat
+		local gap = (gem.Position - position) * flat
 		if gap.Magnitude < distance then
 			best, distance = gap, gap.Magnitude
 		end
 	end
-	if best and distance > 1 then
-		World.on(World.server, function()
-			client.player.Character:PivotTo(root.CFrame + best.Unit * math.min(distance, 18 * DT))
-		end)
+	-- Miecz trafia tylko przed graczem, więc bot patrzy na najbliższego wroga.
+	local look, nearest = root.CFrame.LookVector * flat, math.huge
+	local sim = simOf(client)
+	local origin = sim and sim.arena.origin
+	for _, enemy in if sim then sim.enemies else {} do
+		local gap = Vector3.new(origin.X + enemy.x, position.Y, origin.Z + enemy.z) - position
+		if gap.Magnitude < nearest and gap.Magnitude > 0.1 then
+			look, nearest = gap, gap.Magnitude
+		end
 	end
+	local move = if best and distance > 1 then best.Unit * math.min(distance, 18 * DT) else Vector3.zero
+	World.on(World.server, function()
+		client.player.Character:PivotTo(World.CFrame.lookAlong(position + move, look))
+	end)
 end
 
 local function drain(list: { string }, kind: string)
@@ -116,7 +138,20 @@ local function drain(list: { string }, kind: string)
 	table.clear(list)
 end
 
+-- Gracze nie giną od ciosów, żeby test nie zależał od umiejętności bota (chyba że mortal).
+local function protect()
+	for _, client in if mortal then {} else World.clients do
+		local sim = simOf(client)
+		local player = sim and sim.players[client.player.UserId]
+		if player and player.alive then
+			player.hp = player.stats.maxHp
+			player.stats.defense = 1 -- z każdego ciosu zostaje 1 punkt obrażeń
+		end
+	end
+end
+
 local function step()
+	protect()
 	World.step(DT)
 	for _, client in table.clone(World.clients) do
 		bot(client)
@@ -143,8 +178,8 @@ local function waitFor(what: string, limit: number, test: () -> any): boolean
 	return false
 end
 
-local function join(name: string, viewport: any?): Client
-	local client = World.join(name, viewport)
+local function join(name: string, viewport: any?, touch: boolean?): Client
+	local client = World.join(name, viewport, touch)
 	inbox[client] = {}
 	World.on(client, function()
 		local remotes = service(client, "ReplicatedStorage").Remotes
@@ -189,6 +224,32 @@ local function expect(client: Client, ok: boolean, name: string, argument: any?,
 	end
 end
 
+-- Widoczny element GUI o tej nazwie (razem ze wszystkimi rodzicami) albo nil.
+local function shown(client: Client, screen: string, name: string): any
+	local gui = client.localPlayer.PlayerGui:FindFirstChild(screen)
+	for _, item in if gui and gui.Enabled then gui:GetDescendants() else {} do
+		if item.Name == name and item:IsA("GuiObject") then
+			local at = item
+			while at ~= gui and (not at:IsA("GuiObject") or at.Visible) do
+				at = at.Parent
+			end
+			if at == gui then
+				return item
+			end
+		end
+	end
+	return nil
+end
+local function click(client: Client, screen: string, name: string)
+	local item = shown(client, screen, name)
+	local button = item and (if item:IsA("GuiButton") then item else item:FindFirstChildWhichIsA("GuiButton", true))
+	if check(button and button.Active, `{client.name}: nie da się kliknąć {screen}.{name}`) then
+		World.on(client, function()
+			World.fire(button, "Activated")
+		end)
+	end
+end
+
 -- Lobby: idzie w linii prostej (atrapa nie ma fizyki) aż na środek części.
 local function walkTo(client: Client, part: any)
 	idle[client] = true
@@ -213,15 +274,6 @@ local function lobbyPart(attribute: string, value: string): any
 		end
 	end
 	return error(`w lobby nie ma części {attribute}={value}`, 0)
-end
-
-local function simOf(client: Client): any
-	for i = #sims, 1, -1 do
-		if sims[i].players[client.player.UserId] then
-			return sims[i]
-		end
-	end
-	return error("gracz nie jest w rundzie", 0)
 end
 
 -- Ilu wrogów stoi na arenie u klienta (nieużywane modele czekają wysoko).
@@ -275,6 +327,8 @@ local function checkLobby(client: Client)
 	check(visibleEnemies(client) == 0, `{name}: wrogowie w lobby`)
 	check(not service(client, "Workspace"):FindFirstChild("ArenaVisual"), `{name}: wygląd areny został w lobby`)
 	check(client.localPlayer:GetAttribute("Cinematic") ~= true, `{name}: Cinematic w lobby`)
+	check(client.localPlayer:GetAttribute("UiOpen") ~= true, `{name}: UiOpen w lobby bez okna`)
+	check(shown(client, "LobbyHud", "Play") and not shown(client, "RunHud", "Exit"), `{name}: zły HUD w lobby`)
 	check(playing(client) == "lobby", `{name}: w lobby gra "{playing(client)}"`)
 	local fade = client.localPlayer.PlayerGui:FindFirstChild("ArenaFade")
 	check(fade and not fade:FindFirstChildWhichIsA("Frame").Visible, `{name}: zaciemnienie nie zniknęło`)
@@ -289,7 +343,16 @@ local function waitLobby(client: Client)
 		return get(client, "Phase") == "Lobby" and rootOf(client) and client.player.Character.Humanoid.Health > 0
 	end)
 	run(4)
+	-- Okno wyników zostaje w lobby, dopóki gracz go nie zamknie.
+	click(client, "Rewards", "Lobby")
+	run(0.3)
 	checkLobby(client)
+	local playing = false
+	for _, other in World.clients do
+		playing = playing or get(other, "Phase") ~= "Lobby"
+	end
+	local left = #service(World.server, "Workspace").Gems:GetChildren()
+	check(playing or left == 0, `po rundzie zostało kryształów: {left}`)
 end
 
 local function waitArena(client: Client, arena: string)
@@ -314,14 +377,6 @@ local function killPlayer(client: Client)
 	end)
 end
 
-local function resetHealth(sim: any)
-	for _, player in sim.players do
-		if player.alive then
-			player.hp = player.stats.maxHp
-		end
-	end
-end
-
 -- Skrót: obecna fala staje się falą `wave`, a jej resztki padają od jednego ciosu.
 local function finishWaveAs(client: Client, wave: number)
 	local sim = simOf(client)
@@ -330,7 +385,6 @@ local function finishWaveAs(client: Client, wave: number)
 	end)
 	sim.wave = wave
 	waitFor(`koniec fali {wave}`, 120, function()
-		resetHealth(sim)
 		-- Od razu wszyscy obok gracza, żeby bot nie musiał ich szukać.
 		local player = sim.players[client.player.UserId]
 		for _, enemy in sim.enemies do
@@ -377,7 +431,6 @@ local function bossFight(clients: { Client }, wave: number, seconds: number)
 	end
 	local untilTime = World.now() + seconds
 	while World.now() < untilTime do
-		resetHealth(sim)
 		if sim.boss then
 			sim.boss.hp = math.max(sim.boss.hp, sim.boss.maxHp * 0.3)
 		end
@@ -390,7 +443,6 @@ local function bossFight(clients: { Client }, wave: number, seconds: number)
 	check(telegraphs > 0, `{kind} nie zapowiedział żadnego ataku`)
 	local bosses = profileOf(first).bossKills
 	waitFor(`śmierć {kind}`, 60, function()
-		resetHealth(sim)
 		local boss, player = sim.boss, sim.players[first.player.UserId]
 		if boss then
 			boss.hp = 1
@@ -416,6 +468,9 @@ local function measure(): { [string]: number }
 end
 local function compare(before: { [string]: number }, slack: number)
 	for what, count in measure() do
+		if verbose and before[what] and count ~= before[what] then
+			print(`  {label}: {what} {before[what]} -> {count}`)
+		end
 		-- Pule modeli i efektów mogą trochę urosnąć, ale nie z każdą rundą o tyle samo.
 		local room = if string.find(what, "instancje") then slack elseif string.find(what, "timery") then 6 else 0
 		check(not before[what] or count <= before[what] + room, `{what}: było {before[what]}, jest {count}`)
@@ -427,6 +482,8 @@ local function begin(name: string, options: World.Options)
 	for _, list in { offers, idle, inbox, sims, allowed } :: { any } do
 		table.clear(list)
 	end
+	mortal = false
+	played += World.now()
 	World.start(options)
 	local Sim = shared(World.server, "Sim")
 	local new = Sim.new
@@ -448,8 +505,9 @@ local function scenario(name: string, options: World.Options, body: () -> ())
 		run = function()
 			local began = os.clock()
 			begin(name, options)
+			played = 0
 			body()
-			print(`{name}: {math.floor(World.now())} s gry w {string.format("%.1f", os.clock() - began)} s`)
+			print(`{name}: {math.floor(played + World.now())} s gry w {string.format("%.1f", os.clock() - began)} s`)
 		end,
 	})
 end
@@ -457,7 +515,6 @@ end
 local function offerAndChoice(a: Client)
 	idle[a] = true
 	waitFor("oferta ulepszeń", 60, function()
-		resetHealth(simOf(a))
 		return offers[a]
 	end)
 	run(0.3)
@@ -474,9 +531,12 @@ local function offerAndChoice(a: Client)
 	end)
 	run(0.3)
 	check(offers[a] == offer and get(a, "Paused") == true, "serwer przyjął zły wybór")
-	World.on(a, function()
-		service(a, "ReplicatedStorage").Remotes.Choose:FireServer(offer.serial, 2)
-	end)
+	run(1)
+	local slot = shown(a, "Cards", "Slot2")
+	if check(slot, "nie widać kart ulepszeń") then
+		check(a.localPlayer:GetAttribute("UiOpen") == true, "karty nie uwalniają kursora")
+		click(a, "Cards", "Slot2")
+	end
 	run(0.3)
 	check(get(a, "Lv_" .. offer.ids[2]) == 1, `ulepszenie {offer.ids[2]} nie zadziałało`)
 	check(not offers[a] or offers[a].serial > offer.serial, "oferta się nie zamknęła")
@@ -484,7 +544,7 @@ local function offerAndChoice(a: Client)
 end
 
 local function story()
-	local a, b = join("Ala"), join("Bartek", PHONE)
+	local a, b = join("Ala"), join("Bartek", PHONE, true)
 	run(3)
 	for _, client in { a, b } do
 		checkLobby(client)
@@ -520,7 +580,6 @@ local function story()
 	check(playing(a) == "City", `na arenie gra "{playing(a)}"`)
 	offerAndChoice(a)
 	waitFor("druga fala", 120, function()
-		resetHealth(simOf(a))
 		return get(a, "Wave") >= 2
 	end)
 	run(0.5)
@@ -544,9 +603,7 @@ local function story()
 		return get(a, "Phase") == "Dead" and get(a, "RespawnIn") > 0
 	end)
 	check(get(b, "Phase") == "Playing", "śmierć jednego skończyła rundę")
-	local sim = simOf(a)
 	waitFor("powrót po śmierci", 40, function()
-		resetHealth(sim)
 		return get(a, "Phase") == "Playing"
 	end)
 	run(1)
@@ -574,7 +631,7 @@ local function story()
 	end)
 	local money = profileOf(a).money
 	expect(a, true, "buy", "iron")
-	check(profileOf(a).money == money - 400 and profileOf(a).swords.iron, "zakup nie zadziałał")
+	check(profileOf(a).money == money - 300 and profileOf(a).swords.iron, "zakup nie zadziałał")
 	expect(a, false, "buy", "iron", "already own")
 	expect(a, false, "buy", "butcher2")
 	expect(a, false, "buy", "hellfire", "bosses")
@@ -589,26 +646,20 @@ local function story()
 	check(last(a, "Profile").sword == "iron" and last(a, "Profile").perma.power == 1, "klient nie dostał zakupów")
 	check(service(a, "SoundService").Music.Volume <= 0.51, "ustawienie głośności nie działa")
 
-	-- Pola w lobby: okno i darmowa skrzynia
-	local opened, closed = {}, 0
-	World.on(a, function()
-		local App = clientModule(a, "App")
-		App.open = function(panel)
-			table.insert(opened, panel)
-			a.localPlayer:SetAttribute("UiOpen", true)
-		end
-		App.close = function()
-			closed += 1
-			a.localPlayer:SetAttribute("UiOpen", false)
-		end
-	end)
+	-- Pola w lobby: okno sklepu, zakup kliknięciem i darmowa skrzynia
 	walkTo(a, lobbyPart("Panel", "Swords"))
-	run(0.4)
-	check(table.concat(opened, ",") ~= "" and opened[#opened] == "Swords", `pole Swords otworzyło: {table.concat(opened, ",")}`)
+	run(0.5)
+	check(shown(a, "Windows", "Swords"), "pole Swords nie otworzyło okna")
+	check(a.localPlayer:GetAttribute("UiOpen") == true, "okno nie ustawiło UiOpen")
+	click(a, "Windows", "Item_steel")
+	run(0.2)
+	click(a, "Windows", "Main")
+	run(0.6)
+	check(profileOf(a).swords.steel, "zakup w oknie nie zadziałał")
 	local before = profileOf(a).money
 	walkTo(a, lobbyPart("Panel", "Daily"))
 	run(1)
-	check(closed > 0, "zejście z pola nie zamknęło okna")
+	check(not shown(a, "Windows", "Swords") and a.localPlayer:GetAttribute("UiOpen") ~= true, "zejście z pola nie zamknęło okna")
 	check(profileOf(a).money > before and profileOf(a).boosts.money2 > 0, "darmowa skrzynia nic nie dała")
 	expect(a, false, "daily", nil, "Next free chest")
 
@@ -639,16 +690,30 @@ local function story()
 		check(profileOf(a).money - had < product.item.rewards[1].money * 2, "zakup policzony dwa razy")
 	end
 
-	-- Exit w trakcie rundy; drugi raz pomija wyniki
-	for _ = 1, 2 do
-		expect(a, true, "play", "City")
-		waitArena(a, "City")
-		run(4)
-		expect(a, true, "exit", nil)
-		check(get(a, "Phase") == "Results", "Exit nie pokazał wyników")
-		expect(a, true, "exit", nil)
-		waitLobby(a)
+	-- Exit przyciskiem i potwierdzeniem; „Play again” z wyników; druga prośba pomija wyniki
+	expect(a, true, "play", "City")
+	waitArena(a, "City")
+	run(4)
+	for attempt = 1, 2 do
+		waitFor("koniec wyboru ulepszenia", 5, function()
+			return not shown(a, "Cards", "Slot1")
+		end)
+		check(shown(a, "RunHud", "Hp"), "brak paska życia w rundzie")
+		click(a, "RunHud", "Exit")
+		run(0.4)
+		click(a, "ExitDialog", "Leave")
+		waitFor("wyniki po Exit", 3, function()
+			return get(a, "Phase") == "Results"
+		end)
+		run(1)
+		if attempt == 1 then
+			click(a, "Rewards", "Play")
+			waitArena(a, "City")
+			run(2)
+		end
 	end
+	expect(a, true, "exit", nil)
+	waitLobby(a)
 
 	-- Wyjście z gry w trakcie rundy i powrót z zapisem
 	expect(b, true, "play", "City")
@@ -660,13 +725,42 @@ local function story()
 	check(#service(World.server, "Players"):GetPlayers() == 1, "gracz został po wyjściu")
 	check(#service(a, "Players"):GetPlayers() == 1, "klient nadal widzi gracza, który wyszedł")
 	check(#service(World.server, "Workspace").Gems:GetChildren() == 0, "kryształy zostały po wyjściu jedynego gracza")
-	b = join("Bartek", PHONE)
+	b = join("Bartek", PHONE, true)
 	run(4)
 	checkLobby(b)
 	check(profileOf(b) and profileOf(b).best.City == 25 and profileOf(b).money >= saved.money, "powrót bez zapisu")
 	idle[a], idle[b] = nil, nil
 	run(4)
-	compare(base, 500)
+	compare(base, 100)
+
+	-- Prawdziwa śmierć od ciosów, bez taryfy ulgowej
+	expect(a, true, "play", "City")
+	waitArena(a, "City")
+	finishWaveAs(a, 40)
+	table.clear(inbox[a].Fx)
+	mortal = true
+	simOf(a).players[a.player.UserId].stats.defense = 0
+	local gems = 0
+	waitFor("śmierć od zombie", 90, function()
+		-- Nikt nie zbiera kryształów, żeby po rundzie było co sprzątać.
+		local sim = simOf(a)
+		if sim then
+			sim.players[a.player.UserId].stats.pickup = 0
+			gems = math.max(gems, #service(World.server, "Workspace").Gems:GetChildren())
+		end
+		for _, enemy in if sim then sim.enemies else {} do
+			enemy.hp = math.min(enemy.hp, 1)
+		end
+		return get(a, "Phase") == "Results"
+	end)
+	mortal = false
+	local hurt = 0
+	for _, fx in inbox[a].Fx do
+		hurt += #(fx.hurt or {})
+	end
+	check(gems > 0, "w rundzie nie było kryształów")
+	check(hurt > 0, "zombie nie zadały obrażeń")
+	waitLobby(a)
 
 	-- Nowy serwer
 	local expected = table.clone(profileOf(a))
@@ -712,7 +806,87 @@ scenario("bossowie", { deferred = true, assets = true }, function()
 			base = measure()
 		end
 	end
-	compare(base, 1500)
+	compare(base, 100)
+end)
+
+-- Wszystkie okna na komputerze, padzie i telefonie; każdy przycisk da się kliknąć bez błędu.
+scenario("okna", { deferred = true, assets = true }, function()
+	local pc, phone = join("Ala"), join("Bartek", PHONE, true)
+	run(3)
+	local panels = { "Swords", "Armors", "Inventory", "Upgrades", "Arenas", "Settings", "RobuxShop" }
+	local Enum = World.Enum
+	for _, client in { pc, phone } do
+		World.on(World.server, function()
+			serverModule("Economy").addMoney(client.player, 1e6)
+		end)
+	end
+	local before
+	for round = 1, 3 do
+		if round == 2 then
+			World.prefer(pc, Enum.PreferredInput.Gamepad)
+			World.resize(phone, World.Vector2.new(844, 390))
+		end
+		for _, name in panels do
+			for _, client in { pc, phone } do
+				World.on(client, function()
+					clientModule(client, "App").open(name)
+				end)
+			end
+			run(0.4)
+			for _, client in { pc, phone } do
+				local window = shown(client, "Windows", name)
+				if not check(window, `{client.name}: okno {name} się nie otworzyło`) then
+					continue
+				end
+				if round < 3 then
+					for _, item in window:GetDescendants() do
+						-- Close i PLAY zamykają okno, więc sprawdzają je inne miejsca.
+						if item:IsA("GuiButton") and item.Name ~= "Close" and item.Name ~= "Play" and item.Parent then
+							World.fire(item, "Activated")
+						end
+					end
+				end
+				World.resize(client, client.localPlayer.Parent.Parent:GetService("Workspace").CurrentCamera.ViewportSize)
+			end
+			run(0.6)
+			World.key(pc, Enum.KeyCode.ButtonB, Enum.UserInputType.Gamepad1)
+			if shown(phone, "Windows", "Close") then
+				click(phone, "Windows", "Close")
+			end
+			run(0.6)
+			for _, client in { pc, phone } do
+				check(client.localPlayer:GetAttribute("UiOpen") ~= true, `{client.name}: okno {name} się nie zamknęło`)
+			end
+		end
+		run(8)
+		if round == 2 then
+			before = measure()
+		end
+	end
+	compare(before, 60)
+
+	-- Wejście na arenę z okna i karty klawiszem
+	World.on(pc, function()
+		clientModule(pc, "App").open("Arenas")
+	end)
+	run(0.5)
+	click(pc, "Windows", "Play")
+	waitArena(pc, "City")
+	idle[pc] = true
+	waitFor("oferta", 60, function()
+		simOf(pc).players[pc.player.UserId].stats.pickup = 60
+		for _, enemy in simOf(pc).enemies do
+			local player = simOf(pc).players[pc.player.UserId]
+			enemy.x, enemy.z, enemy.hp = player.x - math.sin(player.yaw) * 4, player.z - math.cos(player.yaw) * 4, 1
+		end
+		return offers[pc]
+	end)
+	local ids = offers[pc].ids
+	run(1.5)
+	World.key(pc, Enum.KeyCode.One, Enum.UserInputType.Keyboard)
+	run(0.5)
+	check(get(pc, "Lv_" .. ids[1]) == 1, "klawisz 1 nie wybrał karty")
+	World.close(DT)
 end)
 
 -- Bez plików z mapą i ekwipunkiem, w Studio bez zapisu; pełny serwer, wyjścia w złej chwili.

@@ -19,7 +19,9 @@ local PLACE_ID = 4815162342
 
 local M: any = {
 	Vector2 = roblox.Vector2,
+	Enum = roblox.Enum,
 	Vector3 = Vector3,
+	CFrame = CFrame,
 	errors = clock.errors,
 	warnings = clock.warnings,
 	clients = {} :: { any },
@@ -61,14 +63,14 @@ local function environment(peer: any, script: any): any
 			return clock.now
 		end,
 		tick = function()
-			return 1.7e9 + clock.now
+			return clock.epoch + clock.now
 		end,
 		os = {
 			clock = function()
 				return clock.now + 1000
 			end,
 			time = function()
-				return math.floor(1.7e9 + clock.now)
+				return math.floor(clock.epoch + clock.now)
 			end,
 			date = os.date,
 		},
@@ -616,7 +618,7 @@ I.methods.Player = {
 	end,
 }
 
-function M.join(name: string, viewport: any?): any
+function M.join(name: string, viewport: any?, touch: boolean?): any
 	-- Ta sama nazwa to to samo konto, także na następnym serwerze.
 	if not userIds[name] then
 		nextUserId += 1
@@ -653,6 +655,11 @@ function M.join(name: string, viewport: any?): any
 	local workspace = client.game:GetService("Workspace")
 	I.setParent(camera, workspace)
 	rec(workspace).props.CurrentCamera = camera
+	if touch then
+		local input = rec(client.game:GetService("UserInputService")).props
+		input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = true, false, false
+		input.PreferredInput = roblox.Enum.PreferredInput.Touch
+	end
 
 	clock.spawn(M.server, function()
 		I.setParent(player, M.server.game:GetService("Players"))
@@ -697,6 +704,8 @@ end
 export type Options = { deferred: boolean?, assets: boolean?, studio: boolean?, keepSaves: boolean? }
 
 function M.start(options: Options)
+	-- Następny serwer startuje później niż poprzedni, bo daty w zapisie muszą być z przeszłości.
+	clock.epoch = if options.keepSaves then clock.epoch + math.ceil(clock.now) else 1.7e9
 	clock.reset(options.deferred == true)
 	math.randomseed(1)
 	M.useAssets = options.assets == true
@@ -822,6 +831,38 @@ end
 -- Ten sam moduł, którego używa gra na danym komputerze (np. żeby skrócić rundę).
 function M.require(peer: any, module: any): any
 	return loadModule(peer, nil, module)
+end
+
+-- Obrót telefonu albo zmiana rozmiaru okna.
+function M.resize(client: any, viewport: any)
+	M.on(client, function()
+		I.raw(client.game:GetService("Workspace").CurrentCamera, "ViewportSize", viewport)
+		for _, gui in client.localPlayer.PlayerGui:GetChildren() do
+			if rec(gui).info.isA.LayerCollector then
+				I.fire(gui, "prop:AbsoluteSize")
+			end
+		end
+	end)
+end
+
+-- Klawisz albo przycisk pada: naciśnięcie i puszczenie.
+function M.key(client: any, key: any, kind: any)
+	M.on(client, function()
+		local input = I.new("InputObject")
+		local props = rec(input).props
+		props.KeyCode, props.UserInputType, props.Position, props.Delta = key, kind, Vector3.zero, Vector3.zero
+		local service = client.game:GetService("UserInputService")
+		props.UserInputState = roblox.Enum.UserInputState.Begin
+		I.fire(service, "InputBegan", input, false)
+		props.UserInputState = roblox.Enum.UserInputState.End
+		I.fire(service, "InputEnded", input, false)
+	end)
+end
+
+function M.prefer(client: any, input: any)
+	M.on(client, function()
+		I.raw(client.game:GetService("UserInputService"), "PreferredInput", input)
+	end)
 end
 
 function M.now(): number
