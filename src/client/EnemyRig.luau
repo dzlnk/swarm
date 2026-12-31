@@ -151,12 +151,19 @@ local function buildTemplate(kind: Kind)
 	local waiting, problem = #kind.parts, nil :: string?
 	for i, info in kind.parts do
 		task.spawn(function()
-			local ok, result = pcall(function()
-				return (AssetService :: any):CreateMeshPartAsync(Content.fromUri(`rbxassetid://{info.mesh}`), {
-					CollisionFidelity = Enum.CollisionFidelity.Box,
-					RenderFidelity = if kind.big then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Performance,
-				})
-			end)
+			local ok, result
+			for attempt = 1, 3 do
+				ok, result = pcall(function()
+					return (AssetService :: any):CreateMeshPartAsync(Content.fromUri(`rbxassetid://{info.mesh}`), {
+						CollisionFidelity = Enum.CollisionFidelity.Box,
+						RenderFidelity = if kind.big then Enum.RenderFidelity.Automatic else Enum.RenderFidelity.Performance,
+					})
+				end)
+				if ok then
+					break
+				end
+				task.wait(attempt)
+			end
 			if ok and result then
 				local part = result :: MeshPart
 				part.Name = info.name
