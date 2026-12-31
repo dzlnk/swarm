@@ -92,7 +92,18 @@ function page(scene, sheets) {
       const clip = layer(el, `inset:0;overflow:hidden;border-radius:${r}px;opacity:${1 - p.ImageTransparency};`);
       let bg; if (p.ScaleType === 'Tile') { iw = w; ih = h; bg = `0 0 / ${ud(p.TileSize.slice(0, 2), w, s)}px ${ud(p.TileSize.slice(2), h, s)}px repeat`; } else { const kx = iw / rs[0], ky = ih / rs[1]; bg = `${-off[0] * kx}px ${-off[1] * ky}px / ${im.w * kx}px ${im.h * ky}px no-repeat`; }
       const white = p.ImageColor3.every(v => v === 255), pos = `left:${(w - iw) / 2}px;top:${(h - ih) / 2}px;width:${iw}px;height:${ih}px;`;
-      layer(clip, pos + (white ? `background:url(${im.src}) ${bg};` : `background:url(${im.src}) ${bg},${rgb(p.ImageColor3)};background-blend-mode:multiply;-webkit-mask:url(${im.src}) ${bg};`));
+      if (window.EXPORT) { // do Figmy: gotowy obrazek zamiast masek CSS
+        const key = [p.Image, off, rs, p.ImageColor3, p.ScaleType === 'Tile' ? [w, h, p.TileSize] : 0].join(), Z = 2;
+        if (!EXPORT[key]) {
+          const c = document.createElement('canvas'), k = c.getContext('2d'), tile = p.ScaleType === 'Tile';
+          c.width = tile ? Math.max(1, Math.round(w)) : Math.min(rs[0], 300); c.height = tile ? Math.max(1, Math.round(h)) : Math.round(c.width * rs[1] / rs[0]);
+          if (tile) { const tw = ud(p.TileSize.slice(0, 2), w, s), th = ud(p.TileSize.slice(2), h, s); for (let yy = 0; yy < h; yy += th) for (let xx = 0; xx < w; xx += tw) k.drawImage(im.el, xx, yy, tw, th); }
+          else k.drawImage(im.el, off[0], off[1], rs[0], rs[1], 0, 0, c.width, c.height);
+          if (!white) { const a = document.createElement('canvas'); a.width = c.width; a.height = c.height; a.getContext('2d').drawImage(c, 0, 0); k.globalCompositeOperation = 'multiply'; k.fillStyle = rgb(p.ImageColor3); k.fillRect(0, 0, c.width, c.height); k.globalCompositeOperation = 'destination-in'; k.drawImage(a, 0, 0); }
+          EXPORT[key] = c.toDataURL('image/png');
+        }
+        const e = document.createElement('img'); e.src = EXPORT[key]; e.style.cssText = 'position:absolute;' + pos; clip.appendChild(e);
+      } else layer(clip, pos + (white ? `background:url(${im.src}) ${bg};` : `background:url(${im.src}) ${bg},${rgb(p.ImageColor3)};background-blend-mode:multiply;-webkit-mask:url(${im.src}) ${bg};`));
     }
     if (n.class === 'ViewportFrame') layer(el, `inset:8%;border:2px dashed #fff8;border-radius:8px;color:#fff;font:12px sans-serif;display:grid;place-items:center;`).textContent = '3D';
     if (isText && p.Text !== '' && p.TextTransparency < 1) {
@@ -126,14 +137,16 @@ function page(scene, sheets) {
   await pg.setContent(`<style>@font-face{font-family:Fredoka;font-weight:300 700;src:url(data:font/ttf;base64,${f64(fonts[0])})}@font-face{font-family:Montserrat;font-weight:100 900;src:url(data:font/ttf;base64,${f64(fonts[1])})}body{margin:0}#stage{position:relative;overflow:hidden;width:100vw;height:100vh}
   .lobby{background:linear-gradient(#58b8ff 0 38%,#8a5f45 38% 46%,#5cc83e 46%)}.run{background:linear-gradient(#e08a5a 0 35%,#6b5a78 35% 55%,#4a4d58 55%)}</style><b style="font-family:Fredoka">a</b><b style="font-family:Montserrat">a</b><div id=stage></div>`);
   await pg.evaluate(() => Promise.all(['700 20px Fredoka', '900 20px Montserrat', '800 20px Montserrat'].map(f => document.fonts.load(f))));
-  const im = await pg.evaluate(async s => { window.S = {}; for (const k in s) { const i = new Image(); i.src = s[k]; await i.decode(); S[k] = { src: s[k], w: i.width, h: i.height }; } }, sheets);
+  const im = await pg.evaluate(async s => { window.S = {}; for (const k in s) { const i = new Image(); i.src = s[k]; await i.decode(); S[k] = { src: s[k], w: i.width, h: i.height, el: i }; } }, sheets);
   await pg.addScriptTag({ content: page.toString() }); await pg.evaluate(() => document.querySelectorAll('body>b').forEach(e => e.remove()));
+  const screens = [];
   for (const s of scenes) {
     await pg.setViewportSize({ width: s.width, height: s.height });
     const problems = await pg.evaluate(s => page(s, S), s), file = path.join(out, `${s.scene}-${s.width}x${s.height}.png`);
     await pg.waitForTimeout(50); await pg.screenshot({ path: file }); console.log(file);
-    if (process.env.HTML) fs.writeFileSync(file.replace('.png', '.html'), await pg.content());
+    if (process.env.EXPORT) screens.push(await pg.evaluate(([s, name]) => { window.EXPORT = window.EXPORT || {}; page(s, S); const st = document.getElementById('stage'); const h = `<section class="screen ${s.background}" data-name="${name}" style="position:relative;overflow:hidden;width:${s.width}px;height:${s.height}px;margin-bottom:60px">${st.innerHTML}</section>`; window.EXPORT_KEEP = 1; const E = window.EXPORT; window.EXPORT = E; return h; }, [s, s.scene]));
     [...new Set(problems)].forEach(p => console.log('  uwaga: ' + p));
   }
+  if (process.env.EXPORT) fs.writeFileSync(process.env.EXPORT, `<!doctype html><meta charset=utf-8><style>${await pg.evaluate(() => document.querySelector('style').textContent)}</style><body style="margin:0;background:#22242e">${screens.join('')}</body>`);
   await b.close();
 })();
