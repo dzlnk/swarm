@@ -14,6 +14,7 @@ local M = {
 	setters = {} :: any,
 	afterSet = {} :: any,
 	defaults = {} :: any,
+	callbacks = {} :: any, -- np. OnServerInvoke: można tylko ustawić
 	hooks = {} :: any, -- changed(inst, kind, name, value), added(inst), removing(inst)
 }
 
@@ -182,6 +183,7 @@ function M_new(className: string, source: any?): any
 		children = {},
 		signals = {},
 		twins = {},
+		calls = {}, -- ustawione callbacki
 		source = source, -- instancja z pliku .rbxmx, z niej czytamy brakujące wartości
 	}
 	return setmetatable({ [KEY] = r }, meta)
@@ -244,6 +246,11 @@ function M.setParent(inst, parent: any?)
 	if old then
 		if M.hooks.removing then
 			M.hooks.removing(inst, old)
+		end
+		local above = old
+		while above do
+			M.fire(above, "DescendantRemoving", inst)
+			above = above[KEY].parent
 		end
 		table.remove(old[KEY].children, table.find(old[KEY].children, inst))
 	end
@@ -347,6 +354,9 @@ meta.__index = function(self, name)
 	if value ~= nil then
 		return value
 	end
+	if lookup(M.callbacks, r.info.chain, name) then
+		error(`{name} is a callback member of {r.class}; you can only set the callback value, get is not available`, 2)
+	end
 	local chain = r.info.chain
 	local method = lookup(M.methods, chain, name)
 	if method then
@@ -401,6 +411,13 @@ meta.__newindex = function(self, name, value)
 		if M.hooks.changed then
 			M.hooks.changed(self, "name", "Name", value)
 		end
+		return
+	end
+	if lookup(M.callbacks, r.info.chain, name) then
+		if value ~= nil and type(value) ~= "function" then
+			error(`{name} w {describe(self)}: oczekiwano funkcji, jest {typeof(value)}`, 2)
+		end
+		r.calls[name] = value
 		return
 	end
 	local prop = r.info.props[name]

@@ -3,7 +3,7 @@
 Every object is a unit primitive (box / wedge / cylinder) whose object scale is its size in studs,
 so the scene can be edited in Blender and exported again as plain Roblox Parts.
 """
-import math, json, bpy
+import contextlib, math, json, os, bpy
 from mathutils import Matrix, Vector, Euler
 
 # Roblox (x, y, z) -> Blender (x, -z, y)
@@ -14,6 +14,17 @@ MATERIALS = dict(Plastic=256, SmoothPlastic=272, Neon=288, Wood=512, WoodPlanks=
     Concrete=816, Granite=832, Pavement=836, Brick=848, Pebble=864, Cobblestone=880, Rock=896, CorrodedMetal=1040,
     DiamondPlate=1056, Foil=1072, Metal=1088, Grass=1280, LeafyGrass=1284, Sand=1296, Fabric=1312, Mud=1344,
     Ground=1360, Asphalt=1376, Ice=1536, Glass=1568)
+
+# Particle presets: (texture, colours, size keys, transparency keys, rate, lifetime, speed, spread, light emission, acceleration)
+P_ = 'rbxasset://textures/particles/'
+FX = dict(
+    fire=(P_ + 'fire_main.dds', ('#ffd76a', '#ff6a1a'), (2, 0), (.2, 1), 25, (.5, 1), (3, 6), 12, 1, (0, 4, 0)),
+    smoke=(P_ + 'smoke_main.dds', ('#6a6a6a', '#2f2f2f'), (2, 6), (.6, 1), 6, (3, 5), (2, 4), 12, 0, (0, 1, 0)),
+    embers=(P_ + 'sparkles_main.dds', ('#ffb13a', '#ff4a1a'), (.35, 0), (0, 1), 12, (3, 6), (3, 7), 40, 1, (0, 1, 0)),
+    fog=(P_ + 'smoke_main.dds', ('#8fb8c8', '#6a5a9a'), (10, 16), (.88, 1), 2, (6, 9), (.5, 2), 180, .2, (0, 0, 0)),
+    sparkle=(P_ + 'sparkles_main.dds', ('#ffffff', '#ffe27a'), (.5, 0), (0, 1), 8, (1, 2), (1, 3), 180, 1, (0, 1, 0)),
+    portal=(P_ + 'sparkles_main.dds', ('#ffffff', '#7ad7ff'), (.9, 0), (.1, 1), 25, (1, 2), (2, 5), 50, 1, (0, 2, 0)),
+    wisps=(P_ + 'sparkles_main.dds', ('#8affea', '#a06aff'), (.8, 0), (.1, 1), 5, (4, 7), (1, 2), 180, 1, (0, .5, 0)))
 
 PALETTE = dict(
     asphalt='#3b3d42', asphalt_dark='#2e3035', sidewalk='#8b8a84', concrete='#9a978f', concrete_dark='#6e6c67',
@@ -49,6 +60,16 @@ def _mesh(shape):
     elif shape == 'wedge':  # like WedgePart: tall face at +Z, slopes down to -Z
         v = [(-h, -h, -h), (h, -h, -h), (h, -h, h), (-h, -h, h), (-h, h, h), (h, h, h)]
         f = [(0, 1, 2, 3), (3, 2, 5, 4), (0, 4, 5, 1), (0, 3, 4), (1, 5, 2)]
+    elif shape == 'corner':  # like CornerWedgePart: peak above the (+X, -Z) bottom corner
+        v = [(-h, -h, -h), (h, -h, -h), (h, -h, h), (-h, -h, h), (h, h, -h)]
+        f = [(0, 1, 2, 3), (0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)]
+    elif shape == 'ball':
+        U, V = 16, 8
+        v = [(0, h, 0)] + [(h * math.sin(math.pi * j / V) * math.cos(2 * math.pi * i / U), h * math.cos(math.pi * j / V),
+              h * math.sin(math.pi * j / V) * math.sin(2 * math.pi * i / U)) for j in range(1, V) for i in range(U)] + [(0, -h, 0)]
+        q = lambda j, i: 1 + (j - 1) * U + i % U
+        f = [(0, q(1, i), q(1, i + 1)) for i in range(U)] + [(len(v) - 1, q(V - 1, i + 1), q(V - 1, i)) for i in range(U)]
+        f += [(q(j, i), q(j + 1, i), q(j + 1, i + 1), q(j, i + 1)) for j in range(1, V - 1) for i in range(U)]
     else:  # cylinder along X, like a Roblox cylinder Part
         N = 16
         v = [(x, h * math.cos(2 * math.pi * i / N), h * math.sin(2 * math.pi * i / N)) for x in (-h, h) for i in range(N)]
@@ -61,9 +82,26 @@ def _mesh(shape):
     return m
 
 
-def _material(color, mat, alpha):
+TEXTURES = dict(studs=4, planks=8, tiles=8)  # name -> studs per tile; images in ../textures
+TEXDIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'textures')
+
+
+def _overlay(m, col, p, tex):
+    """Preview of the Roblox Texture overlay: world space box projection."""
+    N, L = m.node_tree.nodes, m.node_tree.links
+    g, s, t, x = N.new('ShaderNodeNewGeometry'), N.new('ShaderNodeVectorMath'), N.new('ShaderNodeTexImage'), N.new('ShaderNodeMix')
+    s.operation = 'SCALE'; s.inputs['Scale'].default_value = 1 / TEXTURES[tex]
+    t.image = bpy.data.images.load(os.path.join(TEXDIR, tex + '.png'), check_existing=True); t.projection = 'BOX'
+    x.data_type = 'RGBA'; a = [i for i in x.inputs if i.type == 'RGBA']
+    a[0].default_value = col
+    L.new(g.outputs['Position'], s.inputs[0]); L.new(s.outputs[0], t.inputs[0])
+    L.new(t.outputs['Color'], a[1]); L.new(t.outputs['Alpha'], x.inputs[0])
+    L.new([o for o in x.outputs if o.type == 'RGBA'][0], p.inputs['Base Color'])
+
+
+def _material(color, mat, alpha, tex=None):
     r = rgb(color)
-    n = '%s_%02x%02x%02x_%d' % (mat, *r, round(alpha * 100))
+    n = '%s_%02x%02x%02x_%d_%s' % (mat, *r, round(alpha * 100), tex or '')
     m = bpy.data.materials.get(n)
     if m:
         return m
@@ -78,6 +116,8 @@ def _material(color, mat, alpha):
         p.inputs['Emission Color'].default_value = col
         p.inputs['Emission Strength'].default_value = 2
     p.inputs['Alpha'].default_value = 1 - alpha
+    if tex:
+        _overlay(m, col, p, tex)
     return m
 
 
@@ -93,8 +133,9 @@ class Kit:
         self.col = bpy.data.collections.new(name)
         bpy.context.scene.collection.children.link(self.col)
         self.items = []
+        self._group = []
 
-    def _add(self, shape, name, size, pos, rot, color, mat, alpha, collide, shadow, light, text, kind='part', extra=None):
+    def _add(self, shape, name, size, pos, rot, color, mat, alpha, collide, shadow, light, text, kind='part', extra=None, tex=None, fx=None, attrs=None):
         assert mat in MATERIALS, mat
         assert min(size) > 0, (name, size)
         o = bpy.data.objects.new(name, _mesh(shape))
@@ -103,35 +144,68 @@ class Kit:
             R = R @ extra
         o.matrix_world = Matrix.LocRotScale(C @ Vector(pos), (C @ R @ CI), Vector((size[0], size[2], size[1])))
         o.material_slots[0].link = 'OBJECT'
-        o.material_slots[0].material = _material(color, mat, alpha)
+        o.material_slots[0].material = _material(color, mat, alpha, tex)
         o['kind'], o['shape'], o['mat'], o['color'] = kind, shape, mat, '#%02x%02x%02x' % rgb(color)
         o['alpha'], o['collide'], o['shadow'] = float(alpha), bool(collide), bool(shadow)
         if light:
             o['light'] = json.dumps(dict(color='#%02x%02x%02x' % rgb(light[0]), range=light[1], brightness=light[2]))
         if text:
             o['text'] = json.dumps(text)
+        if attrs:
+            o['attrs'] = json.dumps(attrs)
+        if tex:
+            assert tex in TEXTURES and mat == 'Plastic', 'tex needs mat Plastic'
+            o['tex'] = tex
+        if fx:
+            for e in ([fx] if isinstance(fx, (str, dict)) else fx):
+                assert (e if isinstance(e, str) else e['preset']) in FX, e
+            o['fx'] = json.dumps(fx)
+        if self._group:
+            o['group'] = json.dumps(self._group)
         self.col.objects.link(o)
         self.items.append(o)
         return o
 
-    def box(self, name, size, pos, rot=(0, 0, 0), color='concrete', mat='SmoothPlastic', alpha=0, collide=False, shadow=True, light=None):
+    def box(self, name, size, pos, rot=(0, 0, 0), color='concrete', mat='SmoothPlastic', alpha=0, collide=False, shadow=True, light=None, tex=None, fx=None, attrs=None):
         """size (x, y, z), pos = centre. light=(color, range, brightness) adds a PointLight."""
-        return self._add('box', name, size, pos, rot, color, mat, alpha, collide, shadow, light, None)
+        return self._add('box', name, size, pos, rot, color, mat, alpha, collide, shadow, light, None, tex=tex, fx=fx, attrs=attrs)
 
-    def wedge(self, name, size, pos, rot=(0, 0, 0), color='concrete', mat='SmoothPlastic', alpha=0, collide=False, shadow=True):
+    def wedge(self, name, size, pos, rot=(0, 0, 0), color='concrete', mat='SmoothPlastic', alpha=0, collide=False, shadow=True, tex=None, fx=None):
         """Tall side at local +Z, slope falls to -Z. Turn with rot=(0, yaw, 0)."""
-        return self._add('wedge', name, size, pos, rot, color, mat, alpha, collide, shadow, None, None)
+        return self._add('wedge', name, size, pos, rot, color, mat, alpha, collide, shadow, None, None, tex=tex, fx=fx)
 
-    def cyl(self, name, radius, length, pos, axis='y', rot=(0, 0, 0), color='concrete', mat='SmoothPlastic', alpha=0, collide=False, shadow=True, light=None):
+    def cyl(self, name, radius, length, pos, axis='y', rot=(0, 0, 0), color='concrete', mat='SmoothPlastic', alpha=0, collide=False, shadow=True, light=None, tex=None, fx=None):
         """Cylinder along axis 'x', 'y' or 'z'; rot is applied after that."""
         e = {'x': None, 'y': Matrix.Rotation(math.pi / 2, 3, 'Z'), 'z': Matrix.Rotation(math.pi / 2, 3, 'Y')}[axis]
-        return self._add('cyl', name, (length, radius * 2, radius * 2), pos, rot, color, mat, alpha, collide, shadow, light, None, extra=e)
+        return self._add('cyl', name, (length, radius * 2, radius * 2), pos, rot, color, mat, alpha, collide, shadow, light, None, extra=e, tex=tex, fx=fx)
 
-    def sign(self, name, size, pos, text, face='Front', rot=(0, 0, 0), color='black', text_color='white', mat='SmoothPlastic', collide=False, light=None):
+    def ball(self, name, radius, pos, color='concrete', mat='SmoothPlastic', alpha=0, collide=False, shadow=True, light=None, fx=None):
+        return self._add('ball', name, (radius * 2,) * 3, pos, (0, 0, 0), color, mat, alpha, collide, shadow, light, None, fx=fx)
+
+    def corner(self, name, size, pos, rot=(0, 0, 0), color='concrete', mat='SmoothPlastic', alpha=0, collide=False, shadow=True, tex=None):
+        """Corner wedge (hip roofs, rocks, spikes): the peak is above the local +X, -Z corner."""
+        return self._add('corner', name, size, pos, rot, color, mat, alpha, collide, shadow, None, None, tex=tex)
+
+    @contextlib.contextmanager
+    def group(self, name, spin=0, bob=0):
+        """with k.group('Gate1'): ...  parts made inside go into a Model of that name (nesting allowed).
+        spin (degrees per second round Y) and bob (studs up and down) are animated by the game client."""
+        self._gid = getattr(self, '_gid', 0) + 1
+        self._group = self._group + [[name, self._gid, spin, bob]]
+        try:
+            yield
+        finally:
+            self._group = self._group[:-1]
+
+    def zone(self, x, z, w, d, name='Zone', y=0):
+        """Invisible box, 8 high, that marks where the player stands to use something."""
+        return self._add('box', name, (w, 8, d), (x, y + 4, z), (0, 0, 0), 'yellow', 'SmoothPlastic', 1, False, False, None, None, kind='part')
+
+    def sign(self, name, size, pos, text, face='Front', rot=(0, 0, 0), color='black', text_color='white', mat='SmoothPlastic', collide=False, light=None, tex=None):
         """Board with text on one face: Front=-Z, Back=+Z, Left=-X, Right=+X, Top=+Y. The text fills the face."""
         assert face in ('Front', 'Back', 'Left', 'Right', 'Top')
         o = self._add('box', name, size, pos, rot, color, mat, 0, collide, True, light,
-                      dict(text=text, face=face, color='#%02x%02x%02x' % rgb(text_color)))
+                      dict(text=text, face=face, color='#%02x%02x%02x' % rgb(text_color)), tex=tex)
         # preview text in Blender only (kind=preview is not exported)
         cu = bpy.data.curves.new(name + '_txt', 'FONT'); cu.body = text; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'
         t = bpy.data.objects.new(name + '_txt', cu); t['kind'] = 'preview'
@@ -153,6 +227,9 @@ class Kit:
     def obstacle(self, x, z, w, d):
         """Invisible collision box, axis aligned, centre (x, z), size w along X and d along Z. 30 studs tall."""
         return self._add('box', 'Obstacle', (w, 30, d), (x, 15, z), (0, 0, 0), 'red', 'SmoothPlastic', 1, True, False, None, None, kind='obstacle')
+
+    def boss_spawn(self):
+        return self.spawn('BossSpawn', 0, 0, kind='bossspawn')
 
     def spawn(self, name, x, z, y=.5, kind='spawn'):
         """Invisible marker. kind='spawn' for players, 'zombiespawn' for zombies."""
@@ -179,7 +256,11 @@ def bounds(o):
     return [min(q[i] for q in p) for i in range(3)], [max(q[i] for q in p) for i in range(3)]
 
 
-def render(path, cam, target, res=(1280, 720), lens=35, ortho=None, samples=16):
+LOOKS = dict(day=(3, '#ffffff', '#a9b3c4', .8), lobby=(3.4, '#fff4dc', '#8fc8ff', .9), city=(3, '#ffd9b0', '#c9b8a8', .8),
+             frost=(2.6, '#eaf4ff', '#a9cdee', .9), inferno=(1.6, '#ffb28a', '#6a3028', .9))
+
+
+def render(path, cam, target, res=(1280, 720), lens=35, ortho=None, samples=16, look='day'):
     s = bpy.context.scene
     for n in ('_cam', '_sun'):
         if n in bpy.data.objects:
@@ -191,12 +272,12 @@ def render(path, cam, target, res=(1280, 720), lens=35, ortho=None, samples=16):
     a, b = C @ Vector(cam), C @ Vector(target)
     c.location = a; c.rotation_euler = (b - a).to_track_quat('-Z', 'Y').to_euler()
     sun = bpy.data.objects.new('_sun', bpy.data.lights.new('_sun', 'SUN')); s.collection.objects.link(sun)
-    sun.data.energy = 3; sun.data.angle = .05; sun.rotation_euler = Euler((math.radians(42), 0, math.radians(35)))
+    L = LOOKS[look]; sun.data.energy = L[0]; sun.data.color = [_lin(v) for v in rgb(L[1])]; sun.data.angle = .05; sun.rotation_euler = Euler((math.radians(42), 0, math.radians(35)))
     w = s.world or bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True
     bg = next(x for x in w.node_tree.nodes if x.type == 'BACKGROUND')
-    bg.inputs[0].default_value = (.42, .47, .55, 1); bg.inputs[1].default_value = .8
+    bg.inputs[0].default_value = (*[_lin(v) for v in rgb(L[2])], 1); bg.inputs[1].default_value = L[3]
     for o in bpy.data.objects:
-        if o.get('kind') in ('obstacle', 'spawn', 'zombiespawn'):
+        if o.get('kind') in ('obstacle', 'spawn', 'zombiespawn', 'bossspawn') or (o.get('alpha') == 1):
             o.hide_render = True
     import addon_utils; addon_utils.enable('cycles')
     s.camera = c; s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.use_denoising = True

@@ -9,6 +9,7 @@ local rec = I.rec
 local methods, getters, setters, afterSet, defaults = I.methods, I.getters, I.setters, I.afterSet, I.defaults
 
 local workspaceCamera
+local types: any = {}
 
 local function events(class: string, names: { string })
 	I.events[class] = {}
@@ -38,7 +39,7 @@ end
 
 -- Instance --------------------------------------------------------------------
 
-events("Instance", { "Changed", "ChildAdded", "ChildRemoved", "DescendantAdded", "AncestryChanged", "AttributeChanged", "Destroying" })
+events("Instance", { "Changed", "ChildAdded", "ChildRemoved", "DescendantAdded", "DescendantRemoving", "AncestryChanged", "AttributeChanged", "Destroying" })
 methods.Instance = {
 	IsA = function(self, class)
 		return rec(self).info.isA[class] == true
@@ -223,6 +224,26 @@ methods.Model = {
 	end,
 }
 
+methods.BasePart = {
+	-- Uproszczenie: szuka tylko w najwyższym modelu, w którym jest część (albo wśród jej sąsiadów).
+	GetJoints = function(self)
+		local top, at = rec(self).parent, rec(self).parent
+		while at do
+			top = if rec(at).info.isA.Model and not rec(at).info.isA.Workspace then at else top
+			at = rec(at).parent
+		end
+		local joints = {}
+		for _, inst in if top then I.descendants(top) else {} do
+			local isA = rec(inst).info.isA
+			if (isA.JointInstance or isA.WeldConstraint) and (inst.Part0 == self or inst.Part1 == self) then
+				table.insert(joints, inst)
+			end
+		end
+		return joints
+	end,
+}
+defaults.Motor6D = { Transform = CFrame.identity }
+
 -- Uproszczenie: części traktowane jak prostopadłościany (bez kształtów i siatek).
 local function allowed(params, parts: { any }): { any }
 	if params and params.FilterType == Enum.RaycastFilterType.Include then
@@ -307,7 +328,7 @@ methods.WorldRoot = {
 }
 methods.Workspace = {
 	GetServerTimeNow = function()
-		return 1.7e9 + clock.now
+		return clock.epoch + clock.now
 	end,
 }
 defaults.Camera = { ViewportSize = Vector2.new(1280, 720) }
@@ -315,7 +336,7 @@ defaults.Camera = { ViewportSize = Vector2.new(1280, 720) }
 -- Postać i gracze -------------------------------------------------------------------
 
 events("Humanoid", { "Died", "HealthChanged", "StateChanged", "Running", "Jumping", "Touched" })
-defaults.Humanoid = { Health = 100, MoveDirection = Vector3.zero }
+defaults.Humanoid = { Health = 100, MoveDirection = Vector3.zero, Sit = false, PlatformStand = false, FloorMaterial = Enum.Material.Plastic }
 getters.Humanoid = {
 	RootPart = function(self)
 		return self.Parent and self.Parent:FindFirstChild("HumanoidRootPart")
@@ -417,7 +438,10 @@ function workspaceCamera(inst): any
 	return if rec(at).class == "DataModel" then at:GetService("Workspace").CurrentCamera else { ViewportSize = Vector2.zero }
 end
 
-events("UserInputService", { "InputBegan", "InputChanged", "InputEnded", "LastInputTypeChanged", "JumpRequest" })
+events("UserInputService", {
+	"InputBegan", "InputChanged", "InputEnded", "LastInputTypeChanged", "JumpRequest", "WindowFocused", "WindowFocusReleased",
+	"GamepadConnected", "GamepadDisconnected", "TouchStarted", "TouchMoved", "TouchEnded",
+})
 defaults.UserInputService = {
 	TouchEnabled = false,
 	KeyboardEnabled = true,
@@ -425,19 +449,42 @@ defaults.UserInputService = {
 	GamepadEnabled = false,
 	PreferredInput = Enum.PreferredInput.KeyboardAndMouse,
 	MouseBehavior = Enum.MouseBehavior.Default,
+	MouseIconEnabled = true,
 }
 methods.UserInputService = {
 	GetLastInputType = function()
 		return Enum.UserInputType.MouseMovement
 	end,
-	IsKeyDown = function()
+	IsKeyDown = function(_, key)
+		if I.enumOf(key) ~= "KeyCode" then
+			error("IsKeyDown: oczekiwano Enum.KeyCode", 2)
+		end
 		return false
+	end,
+	IsMouseButtonPressed = function(_, button)
+		if I.enumOf(button) ~= "UserInputType" then
+			error("IsMouseButtonPressed: oczekiwano Enum.UserInputType", 2)
+		end
+		return false
+	end,
+	-- Test może ustawić peer.mouseDelta; ruch liczy się przez jedną klatkę.
+	GetMouseDelta = function()
+		return clock.peer.mouseDelta or Vector2.zero
 	end,
 }
 defaults.GuiService = { ReducedMotionEnabled = false, PreferredTransparency = 1, MenuIsOpen = false }
 methods.GuiService = {
 	GetGuiInset = function()
 		return Vector2.new(0, 58), Vector2.zero
+	end,
+	Select = function(self, parent)
+		need(parent, "Instance", "GuiService:Select")
+		if not rec(parent).info.isA.GuiObject and not rec(parent).info.isA.LayerCollector then
+			error("GuiService:Select: oczekiwano elementu GUI", 2)
+		end
+		I.raw(self, "SelectedObject", find(I.descendants(parent), function(item)
+			return rec(item).info.isA.GuiButton and item.Selectable and item.Visible
+		end))
 	end,
 	IsTenFootInterface = function()
 		return false
@@ -507,9 +554,108 @@ methods.Debris = {
 		end)
 	end,
 }
+-- Dźwięk wczytuje się chwilę i gra w wirtualnym czasie. Długości można podać w M.soundSeconds[id].
 events("Sound", { "Ended", "Loaded" })
-methods.Sound = { Play = function() end, Stop = function() end }
+types.soundSeconds = {} :: { [string]: number }
+types.brokenAssets = {} :: { [string]: boolean }
+local LOAD_SECONDS = 0.3
+local function soundLoaded(self): boolean
+	local r = rec(self)
+	return self.SoundId ~= "" and not types.brokenAssets[self.SoundId] and clock.now >= (r.setAt or r.madeAt or 0) + LOAD_SECONDS
+end
+local function soundLength(self): number
+	return if soundLoaded(self) then types.soundSeconds[self.SoundId] or 2.5 else 0
+end
+local function soundPosition(self): number
+	local r = rec(self)
+	local position = r.position or 0
+	if not r.playing then
+		return position
+	end
+	local length = types.soundSeconds[self.SoundId] or 2.5
+	position += math.max(0, clock.now - math.max(r.since, (r.setAt or r.madeAt or 0) + LOAD_SECONDS)) * self.PlaybackSpeed
+	if position >= length then
+		if self.Looped then
+			return position % length
+		end
+		r.playing, r.position = false, 0
+		I.fire(self, "Ended", self.SoundId)
+		return 0
+	end
+	return position
+end
+local function soundSet(self, position: number, playing: boolean)
+	local r = rec(self)
+	r.madeAt = r.madeAt or clock.now
+	r.position, r.playing, r.since = position, playing, clock.now
+end
+defaults.Sound = { PlaybackLoudness = 0 }
+getters.Sound = {
+	IsLoaded = soundLoaded,
+	TimeLength = soundLength,
+	TimePosition = soundPosition,
+	IsPlaying = function(self)
+		soundPosition(self)
+		return rec(self).playing == true and rec(self).parent ~= nil
+	end,
+	IsPaused = function(self)
+		soundPosition(self)
+		return rec(self).playing ~= true
+	end,
+}
+setters.Sound = {
+	TimePosition = function(self, value)
+		soundSet(self, value, rec(self).playing == true)
+	end,
+}
+afterSet.Sound = {
+	SoundId = function(self)
+		rec(self).setAt = clock.now
+	end,
+}
+methods.Sound = {
+	Play = function(self)
+		if not rec(self).parent then
+			error("[ATRAPA] Sound:Play() na dźwięku poza drzewem nic nie zagra", 2)
+		end
+		soundSet(self, 0, true)
+	end,
+	Stop = function(self)
+		soundSet(self, 0, false)
+	end,
+	Pause = function(self)
+		soundSet(self, soundPosition(self), false)
+	end,
+	Resume = function(self)
+		soundSet(self, soundPosition(self), true)
+	end,
+}
+methods.ContentProvider = {
+	PreloadAsync = function(_, list, callback)
+		need(list, "table", "PreloadAsync")
+		local ids = {}
+		for _, item in list do
+			if type(item) == "string" then
+				table.insert(ids, item)
+			else
+				need(item, "Instance", "PreloadAsync")
+				for _, each in I.descendants(item, { item }) do
+					if rec(each).info.isA.Sound and each.SoundId ~= "" then
+						table.insert(ids, each.SoundId)
+					end
+				end
+			end
+		end
+		clock.task.wait(LOAD_SECONDS)
+		for _, id in ids do
+			if callback then
+				callback(id, if types.brokenAssets[id] then Enum.AssetFetchStatus.Failure else Enum.AssetFetchStatus.Success)
+			end
+		end
+	end,
+}
 methods.SoundService = { PlayLocalSound = function() end }
+methods.Trail = { Clear = function() end }
 methods.ParticleEmitter = { Emit = function() end, Clear = function() end }
 
 local function mix(from: any, to: any, alpha: number): any
@@ -571,9 +717,214 @@ methods.TweenBase = {
 	end,
 }
 
--- Typy, których Lune nie ma ------------------------------------------------------------------
+-- Zapis, sklep i nazwy graczy ---------------------------------------------------------------
 
-local types = {}
+methods.HttpService = {
+	GenerateGUID = function(_, wrap)
+		local id = string.format("%08X-0000-4000-8000-%012X", math.random(0, 2 ^ 31 - 1), math.random(0, 2 ^ 31 - 1))
+		return if wrap == false then id else `\{{id}}`
+	end,
+}
+
+-- Dane przeżywają World.start, żeby test mógł wrócić na „inny serwer”.
+types.saves = {} :: { [string]: { [string]: any } }
+types.saveCalls = {} :: { [string]: number }
+types.data = { published = true, fails = false }
+local BUDGET_CAP = 100
+local function budget(kind: any): any
+	local owner = clock.peer
+	owner.budgets = owner.budgets or {}
+	local name = kind.Name
+	local b = owner.budgets[name] or { left = 60, at = clock.now }
+	owner.budgets[name] = b
+	b.left = math.min(BUDGET_CAP, b.left + (clock.now - b.at) * (if string.find(name, "Sorted") then 5 else 60) / 60)
+	b.at = clock.now
+	return b
+end
+
+-- Kopia, która przepuszcza tylko to, co naprawdę zapisze DataStore.
+local function savable(value: any, path: string): any
+	local kind = type(value)
+	if kind == "string" or kind == "boolean" then
+		return value
+	elseif kind == "number" then
+		if value ~= value or math.abs(value) == math.huge then
+			error(`DataStore: {path} = {value}`, 0)
+		end
+		return value
+	elseif kind ~= "table" or getmetatable(value) ~= nil then
+		return error(`DataStore: {path}: Cannot store {typeof(value)} in data store`, 0)
+	end
+	local result, count = {}, 0
+	for key, item in value do
+		count += 1
+		if type(key) ~= "string" and not (type(key) == "number" and #value > 0) then
+			error(`DataStore: {path}: klucz {tostring(key)}`, 0)
+		end
+		result[key] = savable(item, `{path}.{key}`)
+	end
+	if #value > 0 and count ~= #value then
+		error(`DataStore: {path}: mieszane klucze`, 0)
+	end
+	return result
+end
+
+local function openStore(class: string)
+	return function(self, name, scope)
+		need(name, "string", class)
+		if clock.peer == nil or not clock.peer.isServer then
+			error("DataStore can't be accessed from client", 2)
+		elseif not types.data.published then
+			error("You must publish this place to the web to access DataStore.", 2)
+		elseif #name == 0 or #name > 50 or scope ~= nil then
+			error(`{class}: zła nazwa`, 2)
+		end
+		local r = rec(self)
+		r.stores = r.stores or {}
+		local key = `{class}/{name}`
+		if not r.stores[key] then
+			local store = I.new(class)
+			store.Name = name
+			rec(store).saveKey = key
+			types.saves[key] = types.saves[key] or {}
+			r.stores[key] = store
+		end
+		return r.stores[key]
+	end
+end
+
+local function request(self, kind: any, what: string)
+	types.saveCalls[what] = (types.saveCalls[what] or 0) + 1
+	local b = budget(kind)
+	while b.left < 1 do -- Roblox ustawia prośby w kolejce
+		clock.task.wait(0.5)
+		b = budget(kind)
+	end
+	b.left -= 1
+	clock.task.wait(0.1)
+	if types.data.fails then
+		error(`502: API Services rejected request with error ({what} {self.Name})`, 0)
+	end
+	return types.saves[rec(self).saveKey]
+end
+
+methods.DataStoreService = {
+	GetDataStore = openStore("DataStore"),
+	GetOrderedDataStore = openStore("OrderedDataStore"),
+	GetRequestBudgetForRequestType = function(_, kind)
+		if I.enumOf(kind) ~= "DataStoreRequestType" then
+			error("GetRequestBudgetForRequestType: oczekiwano DataStoreRequestType", 2)
+		end
+		return math.floor(budget(kind).left)
+	end,
+}
+methods.GlobalDataStore = {
+	UpdateAsync = function(self, key, change)
+		need(key, "string", "UpdateAsync")
+		need(change, "function", "UpdateAsync")
+		if #key == 0 or #key > 50 then
+			error("UpdateAsync: zły klucz", 2)
+		end
+		local ordered = rec(self).class == "OrderedDataStore"
+		local kind = if ordered then Enum.DataStoreRequestType.SetIncrementSortedAsync else Enum.DataStoreRequestType.UpdateAsync
+		local data = request(self, kind, if ordered then "ordered" else "update")
+		local old = data[key]
+		local thread = coroutine.create(change)
+		local ok, value, users = coroutine.resume(thread, if old == nil then nil else savable(old, key))
+		if not ok then
+			error(value, 0)
+		elseif coroutine.status(thread) ~= "dead" then
+			error("UpdateAsync: Callbacks cannot yield", 0)
+		elseif value == nil then
+			return nil
+		elseif ordered and (type(value) ~= "number" or value % 1 ~= 0) then
+			error("OrderedDataStore: wartość musi być liczbą całkowitą", 0)
+		elseif users ~= nil and (type(users) ~= "table" or type(users[1]) ~= "number") then
+			error("UpdateAsync: userIds musi być tablicą liczb", 0)
+		end
+		data[key] = savable(value, key)
+		return savable(value, key)
+	end,
+}
+methods.OrderedDataStore = {
+	GetSortedAsync = function(self, ascending, size)
+		need(ascending, "boolean", "GetSortedAsync")
+		if type(size) ~= "number" or size < 1 or size > 100 then
+			error("GetSortedAsync: pagesize od 1 do 100", 2)
+		end
+		local list = {}
+		for key, value in request(self, Enum.DataStoreRequestType.GetSortedAsync, "sorted") do
+			table.insert(list, { key = key, value = value })
+		end
+		table.sort(list, function(a, b)
+			return if ascending then a.value < b.value else a.value > b.value
+		end)
+		local pages = I.new("DataStorePages")
+		rec(pages).page = table.move(list, 1, math.min(size, #list), 1, {})
+		return pages
+	end,
+}
+defaults.Pages = { IsFinished = true }
+methods.Pages = {
+	GetCurrentPage = function(self)
+		return rec(self).page
+	end,
+}
+types.policy = { ArePaidRandomItemsRestricted = false } :: { [string]: any }
+methods.PolicyService = {
+	GetPolicyInfoForPlayerAsync = function(_, player)
+		need(player, "Instance", "GetPolicyInfoForPlayerAsync")
+		clock.task.wait(0.2)
+		return table.clone(types.policy)
+	end,
+}
+methods.UserService = {
+	GetUserInfosByUserIdsAsync = function(_, ids)
+		need(ids, "table", "GetUserInfosByUserIdsAsync")
+		clock.task.wait(0.1)
+		local infos = {}
+		for _, id in ids do
+			need(id, "number", "GetUserInfosByUserIdsAsync")
+			table.insert(infos, { Id = id, Username = "user" .. id, DisplayName = "User " .. id, HasVerifiedBadge = false })
+		end
+		return infos
+	end,
+}
+
+I.callbacks.MarketplaceService = { ProcessReceipt = true }
+events("MarketplaceService", { "PromptProductPurchaseFinished", "PromptGamePassPurchaseFinished" })
+methods.MarketplaceService = {
+	PromptProductPurchase = function(self, player, id)
+		need(player, "Instance", "PromptProductPurchase")
+		need(id, "number", "PromptProductPurchase")
+		if not rec(player).info.isA.Player then
+			error("PromptProductPurchase: oczekiwano gracza", 2)
+		end
+		local r = rec(self)
+		r.prompts = r.prompts or {}
+		table.insert(r.prompts, { player = player, id = id })
+	end,
+}
+defaults.UserGameSettings = { GamepadCameraSensitivity = 1, MouseSensitivity = 1 }
+methods.UserGameSettings = {
+	GetCameraYInvertValue = function()
+		return 1
+	end,
+}
+types.UserSettings = function()
+	return {
+		GetService = function(_, name)
+			if name ~= "UserGameSettings" then
+				error(`'{name}' is not a valid Service name`, 2)
+			end
+			local peer = clock.peer
+			peer.gameSettings = peer.gameSettings or I.new("UserGameSettings")
+			return peer.gameSettings
+		end,
+	}
+end
+
+-- Typy, których Lune nie ma ------------------------------------------------------------------
 
 local function record(typeName: string, fields: { [string]: any }, checked: { [string]: string }): any
 	return setmetatable({}, {
