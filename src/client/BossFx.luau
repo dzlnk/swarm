@@ -30,9 +30,9 @@ local BossFx = {}
 
 BossFx.Themes = {
 	Butcher = theme("THE BUTCHER", "EVERYTHING IS MEAT", c(255, 58, 40), c(150, 255, 60), c(255, 205, 170), c(60, 8, 10), c(112, 98, 90), "smoke", "star", 1, { "Cleaver", "Hook" }),
-	Mutant = theme("THE MUTANT", "SUBJECT ZERO IS LOOSE", c(110, 255, 50), c(30, 190, 90), c(225, 255, 170), c(12, 45, 12), c(104, 100, 90), "flame", "bolt", -1, { "HandL", "FistL", "HandR", "FistR", "ForeL" }),
+	Mutant = theme("THE MUTANT", "SUBJECT ZERO IS LOOSE", c(110, 255, 50), c(30, 190, 90), c(225, 255, 170), c(12, 45, 12), c(104, 100, 90), "flame", "bolt", -1, { "HandR", "ForeR" }),
 	Plague = theme("PLAGUE DOCTOR", "THE CURE IS DEATH", c(170, 80, 255), c(140, 255, 60), c(235, 205, 255), c(34, 10, 52), c(96, 88, 100), "smoke", "skull", 1, { "Lantern", "Staff" }),
-	Titan = theme("CITY TITAN", "THE CITY ITSELF HAS RISEN", c(120, 255, 70), c(255, 160, 40), c(240, 255, 200), c(24, 34, 20), c(120, 118, 112), "flame", "bolt", -1, { "Fist", "FistR", "Ball", "HandR" }),
+	Titan = theme("CITY TITAN", "THE CITY ITSELF HAS RISEN", c(120, 255, 70), c(255, 160, 40), c(240, 255, 200), c(24, 34, 20), c(120, 118, 112), "flame", "bolt", -1, { "Ball", "HandR" }),
 	Yeti = theme("YETI", "KING OF THE AVALANCHE", c(80, 220, 255), c(235, 248, 255), c(255, 255, 255), c(16, 40, 84), c(205, 228, 245), "smoke", "shard", -1, { "HandR", "HandL" }),
 	Wendigo = theme("WENDIGO", "THE HUNGER NEVER ENDS", c(60, 240, 230), c(110, 120, 255), c(215, 255, 250), c(8, 26, 40), c(170, 195, 210), "smoke", "skull", 1, { "ClawR", "ClawL" }),
 	IceWitch = theme("ICE WITCH", "MISTRESS OF ETERNAL WINTER", c(90, 200, 255), c(170, 110, 255), c(235, 250, 255), c(14, 24, 74), c(190, 225, 250), "shard", "star", -1, { "Crystal" }),
@@ -40,7 +40,7 @@ BossFx.Themes = {
 	Hellhound = theme("HELLHOUND", "THREE HEADS, NO MERCY", c(255, 96, 24), c(255, 200, 50), c(255, 240, 180), c(62, 12, 6), c(66, 54, 54), "flame", "star", -1, { "HeadM" }),
 	Reaper = theme("THE REAPER", "YOUR TIME IS UP", c(165, 60, 255), c(255, 90, 40), c(240, 200, 255), c(22, 6, 40), c(62, 54, 70), "smoke", "skull", 1, { "Edge", "Scythe" }),
 	LavaGolem = theme("LAVA GOLEM", "THE MOUNTAIN IS AWAKE", c(255, 110, 20), c(255, 215, 60), c(255, 245, 190), c(56, 14, 4), c(58, 50, 50), "flame", "star", -1, { "ForeR", "ForeL" }),
-	Overlord = theme("THE OVERLORD", "BOW BEFORE THE END", c(255, 36, 24), c(255, 180, 40), c(255, 235, 190), c(52, 2, 8), c(54, 44, 48), "flame", "bolt", 1, { "Sword", "SwordGlow", "Weapon", "Blade", "Trident" }),
+	Overlord = theme("THE OVERLORD", "BOW BEFORE THE END", c(255, 36, 24), c(255, 180, 40), c(255, 235, 190), c(52, 2, 8), c(54, 44, 48), "flame", "bolt", 1, { "Sword", "SwordFire" }),
 } :: { [string]: Theme }
 
 function BossFx.theme(key: string): Theme

@@ -327,6 +327,10 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 				elseif name == "rise" then
 					impact(0.55, false)
 					cue("boss_step")
+				elseif name == "ignite" then
+					sparks:Emit(math.ceil(60 * quality))
+					kick = 1
+					cue("boss_burst")
 				elseif string.sub(name, 1, 6) == "whoosh" then
 					kick = 1
 					cue("boss_whoosh")
