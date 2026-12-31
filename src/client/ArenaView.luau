@@ -81,6 +81,7 @@ local place = ""
 local turn = 0 -- rośnie przy każdej zmianie miejsca; starsza praca się wtedy przerywa
 local current: Folder? = nil
 local stopAnimation: (() -> ())? = nil
+local hiddenLobby: Instance? = nil
 
 -- Światło -----------------------------------------------------------------
 
@@ -421,6 +422,22 @@ local function clearCurrent()
 	end
 end
 
+-- Lobby widać z ulic City ponad niską zabudową, więc na czas rundy znika (tylko u nas).
+local function showLobby(isShown: boolean)
+	if isShown then
+		if hiddenLobby then
+			hiddenLobby.Parent = workspace
+			hiddenLobby = nil
+		end
+	elseif not hiddenLobby then
+		local lobby = workspace:FindFirstChild("Lobby")
+		if lobby then
+			hiddenLobby = lobby
+			lobby.Parent = ReplicatedStorage
+		end
+	end
+end
+
 -- Zmiana miejsca ----------------------------------------------------------
 
 local function hasArrived(name: string): boolean
@@ -447,6 +464,7 @@ local function goTo(name: string, covered: boolean)
 	end
 	local began = os.clock()
 	clearCurrent()
+	showLobby(Config.Arenas[name] == nil)
 	local ok, problem = pcall(applyLook, name, not covered)
 	if not ok then
 		warn(`ArenaView: {problem}`)

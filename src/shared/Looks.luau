@@ -73,8 +73,8 @@ local Looks: { [string]: Look } = {
 	-- Red night lit by lava.
 	Inferno = {
 		Lighting = {
-			Ambient = rgb(116, 78, 72),
-			OutdoorAmbient = rgb(136, 90, 80),
+			Ambient = rgb(138, 98, 92),
+			OutdoorAmbient = rgb(158, 112, 102),
 			ColorShift_Top = rgb(60, 20, 4),
 			ColorShift_Bottom = rgb(40, 12, 0),
 			Brightness = 1.7,

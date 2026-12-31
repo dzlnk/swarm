@@ -1,6 +1,6 @@
 """Export an edited .blend to Roblox:  blender -b map.blend --python export.py -- Map
 (or: python export.py Map). Writes ../Map.rbxmx and Map.fbx. Run with Map or Lobby."""
-import base64, os, struct, sys, json
+import base64, math, os, struct, sys, json
 from xml.sax.saxutils import escape
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import bpy, swarmkit as sk
@@ -100,9 +100,23 @@ def part(x, o, off=None):
 OUT = dict(City=('arenas/City', (0, 0, 0)), Frost=('arenas/Frost', (1000, 0, 0)), Inferno=('arenas/Inferno', (2000, 0, 0)), Lobby=('Lobby', None))
 
 
+def camera_heights(objs):
+    """Obstacles over low cover get CameraHeight (studs), so the tall collision box does not pull the camera in."""
+    solid = [sk.bounds(o) for o in objs if o.get('kind') == 'part' and o['alpha'] < 1 and not o['collide']]
+    # thin posts and flat floors do not count as cover
+    solid = [(a, b) for a, b in solid if (b[0] - a[0]) * (b[2] - a[2]) > 2 and b[1] > .5]
+    for o in objs:
+        if o.get('kind') != 'obstacle': continue
+        lo, hi = sk.bounds(o)
+        top = max((b[1] for a, b in solid if lo[0] - .5 <= (a[0] + b[0]) / 2 <= hi[0] + .5 and lo[2] - .5 <= (a[2] + b[2]) / 2 <= hi[2] + .5), default=30)
+        if top < 12: o['attrs'] = json.dumps(dict(CameraHeight=math.ceil(top)))
+        elif 'attrs' in o: del o['attrs']
+
+
 def export(name, assets):
     bpy.context.view_layer.update()
     path, off = OUT[name]
+    camera_heights(list(bpy.data.objects))
     x = Xml(); x.open('Folder', name); counts, ground = {}, []
     extra = {f: [] for f in FOLDER.values()}
     x.open('Folder', 'Visual')

@@ -1439,6 +1439,11 @@ local function updateIntro(dt: number)
 		introShake = 1.5
 	end
 	if crossed(ROAR_AT) then
+		-- Numer fali mógł dojść dopiero po starcie pokazu.
+		local wave = player:GetAttribute("Wave")
+		if type(wave) == "number" then
+			subtitle.Text = `WAVE {wave} BOSS`
+		end
 		sound("boss_roar", at, 0.5)
 		introShake = 1.2
 	end
