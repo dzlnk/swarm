@@ -19,6 +19,7 @@ for _, upgrade in Upgrades.List do
 end
 Config.Player.pickup = 9
 Config.Player.respawnSeconds = 20
+Config.Player.hurtSeconds = 0
 Config.EnemyAttackSeconds = 0.8
 Config.EnemyHpPerMinute = 0.4
 Config.EnemyDamagePerMinute = 0.12
@@ -434,6 +435,23 @@ test("tarcza, obrażenia i pancerz (minimum 1)", function()
 		sim:step(DT)
 		near(player.hp, 100 - want, "przerwa między ciosami")
 	end
+end)
+
+test("tłum bije po kolei, najsilniejszy pierwszy", function()
+	Config.Player.hurtSeconds = 0.4
+	local sim = quiet()
+	local player = dummy(sim, 1, 0, 0)
+	player.shield = 0
+	sim:spawnEnemy("Runner", -2, 0)
+	sim:spawnEnemy("Walker", 2, 0)
+	sim:spawnEnemy("Runner", 0, 2)
+	sim:step(DT)
+	near(player.hp, 92, "pierwszy cios zadaje Walker")
+	run(sim, 0.3)
+	near(player.hp, 92, "przerwa po ciosie")
+	run(sim, 0.2)
+	near(player.hp, 86, "drugi cios zadaje Runner")
+	Config.Player.hurtSeconds = 0
 end)
 
 test("regeneracja i większe zdrowie", function()

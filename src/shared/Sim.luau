@@ -13,6 +13,7 @@ export type Player = {
 	hp: number,
 	alive: boolean,
 	shield: number,
+	hurtTimer: number,
 	deadFor: number,
 	respawnAsked: boolean,
 	levels: Upgrades.Levels,
@@ -246,6 +247,7 @@ function Sim.addPlayer(self: Sim, id: number, x: number, z: number): Player
 		hp = stats.maxHp,
 		alive = true,
 		shield = Config.Player.shieldSeconds,
+		hurtTimer = 0,
 		deadFor = 0,
 		respawnAsked = false,
 		levels = levels,
@@ -626,6 +628,8 @@ local function moveEnemies(self: Sim, dt: number)
 	local limit = Config.ArenaHalfSize - 2
 	local nav = self.nav
 	self.steps += 1
+	-- W jednej chwili gracza trafia tylko najsilniejszy z wrogów, którzy go dosięgli.
+	local attackers: { [Player]: Enemy } = {}
 	for _, enemy in enemies do
 		enemy.lastX, enemy.lastZ = enemy.x, enemy.z
 		enemy.attackTimer = math.max(0, enemy.attackTimer - dt)
@@ -641,13 +645,20 @@ local function moveEnemies(self: Sim, dt: number)
 				enemy.x += (target.x - enemy.x) / distance * move
 				enemy.z += (target.z - enemy.z) / distance * move
 			end
-			if distance <= reach + 0.5 and enemy.attackTimer == 0 and target.shield <= 0 then
-				enemy.attackTimer = Config.EnemyAttackSeconds
-				target.hp -= math.max(1, enemy.damage - target.stats.armor)
-				if target.hp <= 0 then
-					self:killPlayer(target.id)
+			if distance <= reach + 0.5 and enemy.attackTimer == 0 and target.shield <= 0 and target.hurtTimer <= 0 then
+				local other = attackers[target]
+				if not other or enemy.damage > other.damage then
+					attackers[target] = enemy
 				end
 			end
+		end
+	end
+	for player, enemy in attackers do
+		enemy.attackTimer = Config.EnemyAttackSeconds
+		player.hurtTimer = Config.Player.hurtSeconds
+		player.hp -= math.max(1, enemy.damage - player.stats.armor)
+		if player.hp <= 0 then
+			self:killPlayer(player.id)
 		end
 	end
 	-- Rozpychanie, żeby wrogowie nie stali w jednym punkcie.
@@ -909,6 +920,7 @@ function Sim.step(self: Sim, dt: number)
 	for id, player in self.players do
 		if player.alive then
 			player.shield = math.max(0, player.shield - dt)
+			player.hurtTimer = math.max(0, player.hurtTimer - dt)
 			player.hp = math.min(player.stats.maxHp, player.hp + player.stats.regen * dt)
 		else
 			player.deadFor += dt

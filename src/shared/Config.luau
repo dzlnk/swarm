@@ -35,6 +35,7 @@ local Config = {
 		respawnSeconds = 45,
 		respawnHp = 0.5,
 		shieldSeconds = 3,
+		hurtSeconds = 0.8, -- przerwa między ciosami, żeby tłum nie zabijał w sekundę
 	},
 
 	-- Przy kilku graczach gra czeka na wybór ulepszenia najwyżej tyle sekund.
@@ -42,12 +43,12 @@ local Config = {
 
 	EnemyAttackSeconds = 1,
 	EnemyHpPerMinute = 0.6,
-	EnemyDamagePerMinute = 0.3,
+	EnemyDamagePerMinute = 0.45,
 	StartEnemies = 8, -- tylu zombie pojawia się od razu (najwyżej 10)
-	SpawnPerSecond = 0.9,
-	SpawnPerMinute = 0.45,
+	SpawnPerSecond = 1.1,
+	SpawnPerMinute = 0.55,
 	ExtraPlayerSpawn = 1.5,
-	ExtraPlayerEnemyHp = 0.6,
+	ExtraPlayerEnemyHp = 0.8,
 	ExtraPlayerBossHp = 1,
 	SpawnMinDistance = 48,
 	SpawnMaxDistance = 65,
