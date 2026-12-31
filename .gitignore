@@ -2,3 +2,7 @@
 *.rbxl.lock
 *.rbxlx.lock
 sourcemap.json
+
+assets/enemies/out/**/build.pkl
+assets/enemies/preview/*_*.png
+__pycache__/
