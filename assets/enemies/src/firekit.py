@@ -50,11 +50,18 @@ def report(m, clips=None):
             p = m.pose(c, d * i / 12); W = m.world(p); low.append(min((m.built['mesh'][n][0] @ W[n][0].T + W[n][1])[:, 1].min() for n in m.segs))
             off_.append(max(np.linalg.norm(p[l][3:]) if l in p else 0 for l in ('LegR', 'LegL')))
         print('%-7s low %s' % (c, ' '.join('%.2f' % x for x in low))); print('        leg %s' % ' '.join('%.2f' % x for x in off_))
+def check(m):
+    """kit's simplifier sometimes swallows part of a segment: compare the mesh box with the sculpt. Cure: change that segment's res."""
+    for n, s in m.segs.items():
+        lo, hi = s.bounds(); g = np.stack(np.meshgrid(*[np.linspace(a, b, 48) for a, b in zip(lo, hi)], indexing='ij'), -1).reshape(-1, 3).astype(F); q = g[s.d(g) < 0]; v = m.built['mesh'][n][0]
+        e = max((v.min(0) - q.min(0)).max(), (q.max(0) - v.max(0)).max())
+        if e > .012 * m.height: print('!! %s lost %.2f studs in meshing' % (n, e))
 def run(m):
     """kit.main plus a dark-sky picture and the foot report. `anim report` prints numbers for all clips; clip:yaw picks a view."""
     a = sys.argv[1] if len(sys.argv) > 1 else 'draft'
     if a == 'anim': load(m)
     else: build(m, a == 'draft'); sheet(m)
+    check(m)
     for c in sys.argv[2:]:
         if c == 'report': report(m); continue
         if c == 'face': sheet(m, os.path.join(PREV, m.key + '_zoom.png'), (20, -30, 75), size=(560, 620), zoom=1.9, center=(0, m.height * .66, 0), bg=(.13, .10, .13)); continue

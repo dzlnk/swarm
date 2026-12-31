@@ -150,7 +150,8 @@ def hR(x, z, y=G, rx=0, ry=0, rz=0, w=1): return (x, y, z, rx, ry, rz, w)
 hL = hR; OFF = (0, 5, 0, 0, 0, 0, 0)
 IDLE = dict(Torso=(-9, 3, 0, .05, -.62, .1), Chest=(-12, 5, 1), Head=(12, -8, 3), Jaw=(-5, 0, 0), ArmR=(18, 0, 13), ForeR=(26, 0, -4), HandR=(8, 0, -8), ArmL=(10, 0, -17), ForeL=(36, 0, 4), HandL=(6, 0, 8), Gear=(0, 0, 0),
     legR=fR(), legL=fL(), armR=(5.2, G, -2, 0, 0, 0, 0), armL=(-5.2, G, -2, 0, 0, 0, 0))
-mv = Mover(m, LIMBS, IDLE, lag=dict(Head=.07, Jaw=.1, ForeR=.07, ForeL=.07, HandR=.13, HandL=.13))
+mv = Mover(m, LIMBS, IDLE, lag=dict(Head=.07, Jaw=.1, ForeR=.07, ForeL=.07, HandR=.13, HandL=.13),
+    tips=dict(armR=('HandR', [(5.0, .6, -1.5), (5.0, .6, 1.2), (4.2, 1.1, 0), (5.9, 1.0, 0)]), armL=('HandL', [(-5.0, .6, -1.5), (-5.0, .6, 1.2), (-4.2, 1.1, 0), (-5.9, 1.0, 0)])))
 B = lambda t, e, **k: (t, e, k)
 
 mv.clip('idle', 3.0, [B(0, 'spline', **IDLE),
@@ -174,20 +175,20 @@ mv.clip('attack', .9, [B(.34, 'out', Torso=(-2, -24, 3, .2, -.7, .5), Chest=(0, 
     B(.64, 'out', Torso=(-22, 27, -5, -.2, -.98, -.75), Chest=(-19, 44, -6), Head=(24, -46, 0), ArmR=(66, 52, 14), ForeR=(48, 0, 0))], events={'hit': .5})
 mv.clip('hit', .3, [B(.08, 'out', Torso=(-2, -5, 2, 0, -.7, .3), Chest=(5, -9, 4), Head=(22, 16, 8), Jaw=(-18, 0, 0), ArmR=(8, 0, 26), ArmL=(2, 0, -30))])
 
-CR = dict(Torso=(-34, 0, 0, 0, -1.55, .5), Chest=(-22, 0, 0), Head=(-4, 0, 0), Jaw=(0, 0, 0), legR=fR(2.7, -.2, ry=-20), legL=fL(-2.7, .6, ry=20), armR=hR(4.7, -4.6), armL=hR(-4.7, -4.3))
+CR = dict(Torso=(-34, 0, 0, 0, -1.2, .5), Chest=(-22, 0, 0), Head=(-4, 0, 0), Jaw=(0, 0, 0), legR=fR(2.7, -.2, ry=-20), legL=fL(-2.7, .6, ry=20), armR=hR(4.7, -4.6), armL=hR(-4.7, -4.3))
 UP = dict(Torso=(9, 0, 0, 0, -.55, .5), Chest=(16, 0, 0), Head=(4, 0, 0), Jaw=(-22, 0, 0), ArmR=(172, 0, 14), ForeR=(38, 0, -8), HandR=(-12, 0, 0), ArmL=(166, 0, -16), ForeL=(44, 0, 8), HandL=(-12, 0, 0), armR=OFF, armL=OFF)
-SM = dict(Torso=(-36, 0, 0, 0, -1.7, -.2), Chest=(-26, 0, 0), Head=(38, 0, 0), Jaw=(-26, 0, 0), armR=hR(2.7, -6.3), armL=hR(-2.7, -6.1), ArmR=(60, 0, 0), ArmL=(60, 0, 0), ForeR=(20, 0, 0), ForeL=(20, 0, 0))
+SM = dict(Torso=(-33, 0, 0, 0, -1.2, -.2), Chest=(-24, 0, 0), Head=(48, 0, 0), Jaw=(-26, 0, 0), armR=hR(2.7, -6.3), armL=hR(-2.7, -6.1), ArmR=(60, 0, 0), ArmL=(60, 0, 0), ForeR=(20, 0, 0), ForeL=(20, 0, 0))
 def slam(t0, t1, up=None):
     """Rear up from t0, both fists strike the ground at t1."""
     U = {**UP, **(up or {}), 'armR': hR(4.2, -2.5, 12.5, 140, w=0), 'armL': hR(-4.2, -2.3, 12.5, 140, w=0)}
     return [B(t0 + .22, 'smooth', Torso=(-18, 0, 0, 0, -1.2, .3), Chest=(-16, 0, 0), Head=(10, 0, 0), ArmR=(-18, 0, 16), ArmL=(-22, 0, -20), ForeR=(30, 0, 0), ForeL=(34, 0, 0)), B(t1 - .32, 'smooth', **U),
-        B(t1 - .16, 'linear', **{**U, 'Torso': (11, 0, 0, 0, -.45, .55), 'Chest': (20, 0, 0)}), B(t1, 'in', **SM), B(t1 + .14, 'out', Torso=(-39, 0, 0, 0, -1.95, -.25), Chest=(-28, 0, 0)), B(t1 + .42, 'smooth', Torso=(-34, 0, 0, 0, -1.6, -.1), Chest=(-24, 0, 0), Head=(42, 0, 0)), B(t1 + .45, 'linear', armR=SM['armR'], armL=SM['armL'])]
+        B(t1 - .16, 'linear', **{**U, 'Torso': (11, 0, 0, 0, -.45, .55), 'Chest': (20, 0, 0)}), B(t1, 'in', **SM), B(t1 + .14, 'out', Torso=(-36, 0, 0, 0, -1.45, -.25), Chest=(-28, 0, 0)), B(t1 + .42, 'smooth', Torso=(-31, 0, 0, 0, -1.15, -.1), Chest=(-22, 0, 0), Head=(50, 0, 0)), B(t1 + .45, 'linear', armR=SM['armR'], armL=SM['armL'])]
 mv.clip('slam', 2.2, slam(0, 1.12), events={'hit': 1.1})
 
 WIDE = dict(Torso=(6, 0, 0, 0, -.5, .2), Chest=(18, 0, 0), Head=(26, 0, 0), Jaw=(-38, 0, 0), ArmR=(20, -30, 74), ForeR=(62, 0, 0), HandR=(10, 0, 0), ArmL=(14, 30, -80), ForeL=(70, 0, 0), HandL=(10, 0, 0), armR=OFF, armL=OFF)
-COIL = dict(Torso=(-30, 0, 0, 0, -1.5, .4), Chest=(-30, 0, 0), Head=(-10, 0, 0), Jaw=(0, 0, 0), ArmR=(40, 0, -6), ForeR=(112, 0, -14), HandR=(20, 0, 0), ArmL=(46, 0, 6), ForeL=(108, 0, 14), HandL=(20, 0, 0), armR=OFF, armL=OFF)
+COIL = dict(Torso=(-30, 0, 0, 0, -1.2, .4), Chest=(-30, 0, 0), Head=(-10, 0, 0), Jaw=(0, 0, 0), ArmR=(40, 0, -6), ForeR=(112, 0, -14), HandR=(20, 0, 0), ArmL=(46, 0, 6), ForeL=(108, 0, 14), HandL=(20, 0, 0), armR=OFF, armL=OFF)
 SH = ('Chest', 'Head', 'ArmR', 'ArmL')
-mv.clip('roar', 2.0, [B(.42, 'smooth', **COIL), B(.52, 'linear', **COIL), B(.66, 'out', **WIDE), B(1.45, 'linear', Chest=(21, 4, 0), Head=(29, -8, 0), Jaw=(-41, 0, 0))], shake=[(.66, 1.5, 1.6, 9, SH)], events={'roar': .6})
+mv.clip('roar', 2.0, [B(.16, 'out', ForeR=(85, 0, -8), ForeL=(90, 0, 8)), B(.42, 'smooth', **COIL), B(.52, 'linear', **COIL), B(.66, 'out', **WIDE), B(1.45, 'linear', Chest=(21, 4, 0), Head=(29, -8, 0), Jaw=(-41, 0, 0))], shake=[(.66, 1.5, 1.6, 9, SH)], events={'roar': .6})
 
 # paws the ground, then gallops on all fours, shoulder first
 RU = dict(Torso=(-40, 4, 0, 0, -1.05, -.6), Chest=(-20, 6, 4), Head=(16, -6, 0), Jaw=(-20, 0, 0))
@@ -197,12 +198,12 @@ mv.clip('charge', 1.6, [B(.22, 'smooth', Torso=(-28, 0, 0, 0, -1.3, .8), Chest=(
     B(1.44, 'spline', Torso=(-41, -5, 0, 0, -1.05, -.6), Chest=(-20, -7, -4), armR=hR(4.9, .6, 4.6, -45), armL=hR(-4.9, -6.5, 4.4, 30), legR=fR(2.3, -1.6, 1.6, 12), legL=fL(-2.3, 2.8, 1.3, -42)), B(1.6, 'spline', **RU, armR=hR(4.9, -6.6, 4.4, 30), armL=hR(-5.2, .8, 4.8, -45), legR=fR(2.3, 2.8, 1.3, -42), legL=fL(-2.3, -1.6, 1.6, 12))], end=False, lag=.5, events={'hit': 1.02})
 
 # digs out a glacier with both hands and hurls it at the sky
-mv.clip('rain', 2.2, [B(.45, 'smooth', **{**CR, 'Head': (20, 0, 0), 'armR': hR(3.0, -4.9), 'armL': hR(-3.0, -4.7)}), B(.62, 'linear', armR=hR(3.0, -4.9), armL=hR(-3.0, -4.7), Torso=(-35, 0, 0, 0, -1.7, .6)),
+mv.clip('rain', 2.2, [B(.22, 'smooth', armR=hR(4.6, -4.6, 4.8, 15), armL=hR(-4.6, -4.4, 4.8, 15)), B(.45, 'smooth', **{**CR, 'Head': (20, 0, 0), 'armR': hR(3.0, -4.9), 'armL': hR(-3.0, -4.7)}), B(.62, 'linear', armR=hR(3.0, -4.9), armL=hR(-3.0, -4.7), Torso=(-35, 0, 0, 0, -1.3, .6)),
     B(1.0, 'in', **{**UP, 'Torso': (10, 0, 0, 0, -.3, .3), 'Chest': (20, 0, 0), 'Head': (34, 0, 0), 'Jaw': (-34, 0, 0), 'ForeR': (12, 0, 0), 'ForeL': (14, 0, 0), 'ArmR': (165, 0, 26), 'ArmL': (160, 0, -28), 'armR': hR(4.5, -5, 11, 120, w=0), 'armL': hR(-4.5, -5, 11, 120, w=0)}), B(1.12, 'out', ArmR=(182, 0, 40), ArmL=(178, 0, -42), Chest=(25, 0, 0)), B(1.5, 'linear', ArmR=(176, 0, 44), ArmL=(172, 0, -46), Chest=(22, 0, 0), Head=(36, 0, 0))], shake=[(1.05, 1.6, 1.1, 9, SH)], events={'hit': 1.02})
 
 # summons with a drum roll on its own chest
 def beat(t, side, F0, F1):
-    n, k = ('armR', 1) if side > 0 else ('armL', -1); return [B(t - .13, 'smooth', **{n: (4.9 * k, 8.3, -5.0, 0, 0, 0, 1)}), B(t, 'in', **{n: (3.0 * k, 7.0, -4.35, 0, 0, 0, 1)}), B(t + .05, 'linear', **{n: (3.05 * k, 7.0, -4.45, 0, 0, 0, 1)})]
+    n, k = ('armR', 1) if side > 0 else ('armL', -1); return [B(t - .13, 'smooth', **{n: (5.0 * k, 8.2, -4.2, 0, 0, 0, 1)}), B(t, 'in', **{n: (3.1 * k, 7.1, -3.7, 0, 0, 0, 1)}), B(t + .05, 'linear', **{n: (3.15 * k, 7.1, -3.8, 0, 0, 0, 1)})]
 FREE = dict(armR_free=(1, 0, 0), armL_free=(1, 0, 0), armR_pole=(1, -.1, .1), armL_pole=(-1, -.1, .1), HandR=(20, 0, 0), HandL=(20, 0, 0))
 def drum(t0, n, dt=.19, s=1):
     out = [B(max(0, t0 - .3), 'linear', armR_pole=(.9, -.1, .4), armL_pole=(-.9, -.1, .4))]; out.append(B(t0 - .02, 'smooth', **{**FREE, 'Chest': (6, 0, 0), 'Torso': (0, 0, 0, 0, -.55, .3)}))
@@ -213,21 +214,21 @@ mv.clip('summon', 2.2, [B(0, 'linear', armR=(5.4, 5, -3, 0, 0, 0, 0), armL=(-5.4
 # knees give way, props itself on one fist, crashes on its face
 mv.clip('death', 2.9, [B(.16, 'out', Torso=(6, 10, 4, .1, -.4, .6), Chest=(16, 14, 6), Head=(30, -12, 10), Jaw=(-34, 0, 0), ArmR=(30, 0, 60), ArmL=(20, 0, -66), ForeR=(40, 0, 0), ForeL=(40, 0, 0)), B(.55, 'smooth', Torso=(-8, -8, -6, -.3, -.9, .4), Chest=(-14, -12, -8), Head=(-6, 10, -12), Jaw=(-14, 0, 0), ArmR=(24, 0, 20), ArmL=(34, 0, -14), legR=fR(2.6, .9)),
     B(.95, 'in', Torso=(-14, -6, -4, 0, -2.75, .1), Chest=(-22, -6, -4), Head=(-14, 8, -8), legR=fR(2.6, 2.2, .75, -62), legL=fL(-2.7, 2.4, .75, -62), armR=hR(4.6, -4.4), ArmL=(10, 0, -12)), B(1.08, 'out', Torso=(-16, -6, -4, 0, -2.9, 0)), B(1.5, 'smooth', Torso=(-20, -10, -8, .2, -2.8, 0), Chest=(-20, -10, -10), Head=(20, 6, -10), Jaw=(-26, 0, 0), armR=hR(4.6, -4.4)),
-    B(1.95, 'in', Torso=(-74, -10, -6, .3, -2.65, -.6), Chest=(-12, -6, -4), Head=(26, 24, 8), Jaw=(-22, 0, 0), armR=hR(5.6, -6.5, 3.0, 60, 0, 0, 0), ArmR=(120, 0, 44), ForeR=(30, 0, 0), HandR=(20, 0, 0), ArmL=(20, 0, -50), ForeL=(24, 0, 0), legR=(2.6, 1.15, 5.2, -70, -14, 0, 1), legL=(-2.7, 1.15, 5.4, -70, 14, 0, 1)),
-    B(2.07, 'out', Torso=(-70, -10, -6, .3, -2.35, -.6)), B(2.2, 'in', Torso=(-74, -10, -6, .3, -2.65, -.6)), B(2.4, 'linear', Torso=(-74, -10, -6, .3, -2.65, -.6), legR=(2.6, 1.15, 5.2, -70, -14, 0, 1), legL=(-2.7, 1.15, 5.4, -70, 14, 0, 1)), B(2.9, 'in', Torso=(-74, -10, -6, .3, -10.2, -.6), legR=(2.6, -6.3, 5.2, -70, -14, 0, 1), legL=(-2.7, -6.3, 5.4, -70, 14, 0, 1))],
-    end=False, lag=.6, events={'fall': 1.93})
+    B(1.95, 'in', Torso=(-76, -10, -6, .3, -2.95, -.6), Chest=(-12, -6, -4), Head=(26, 24, 8), Jaw=(-22, 0, 0), armR=hR(5.6, -6.5, 3.0, 60, 0, 0, 0), ArmR=(120, 0, 44), ForeR=(30, 0, 0), HandR=(20, 0, 0), ArmL=(20, 0, -50), ForeL=(24, 0, 0), legR=(2.4, 1.0, 4.2, -84, -14, 0, 1), legL=(-2.5, 1.0, 4.3, -84, 14, 0, 1)),
+    B(2.07, 'out', Torso=(-72, -10, -6, .3, -2.6, -.6)), B(2.2, 'in', Torso=(-76, -10, -6, .3, -2.95, -.6)), B(2.4, 'linear', Torso=(-76, -10, -6, .3, -2.95, -.6), legR=(2.4, 1.0, 4.2, -84, -14, 0, 1), legL=(-2.5, 1.0, 4.3, -84, 14, 0, 1)), B(2.9, 'in', Torso=(-76, -10, -6, .3, -13, -.6), legR=(2.4, -9.05, 4.2, -84, -14, 0, 1), legL=(-2.5, -9.05, 4.3, -84, 14, 0, 1))],
+    end=False, lag=.6, floor=2.4, events={'fall': 1.93})
 
 # short entrance: bursts out of the snow
 def up(d, dy): return {k: (v[0], v[1] + dy) + tuple(v[2:]) if k[:3] in ('leg', 'arm') and len(v) == 7 else v[:3] + (v[3], v[4] + dy, v[5]) if k == 'Torso' else v for k, v in d.items()}
-mv.clip('spawn', .9, [B(0, 'linear', **up({**CR, 'armR': OFF, 'armL': OFF, 'ArmR': (150, 0, 10), 'ArmL': (150, 0, -10)}, -15)), B(.38, 'out', **up({**WIDE, 'legR': fR(rx=-30), 'legL': fL(rx=-30), 'ArmR': (150, 0, 30), 'ArmL': (150, 0, -30)}, 1.6)), B(.56, 'in', **CR), B(.64, 'out', Torso=(-36, 0, 0, 0, -1.75, .5))], events={'burst': .15, 'land': .55})
+mv.clip('spawn', .9, [B(0, 'linear', **up({**CR, 'armR': OFF, 'armL': OFF, 'ArmR': (150, 0, 10), 'ArmL': (150, 0, -10)}, -15)), B(.38, 'out', **up({**WIDE, 'legR': fR(rx=-30), 'legL': fL(rx=-30), 'ArmR': (150, 0, 30), 'ArmL': (150, 0, -30)}, 1.6)), B(.56, 'in', **CR), B(.64, 'out', Torso=(-36, 0, 0, 0, -1.4, .5))], floor=-1., events={'burst': .15, 'land': .55})
 
 # the entrance: falls out of the sky, lifts its head, drums, coils, roars, breaks the ground
 AIR = {**CR, 'Torso': (-6, 0, 0, 0, 0, .4), 'Chest': (4, 0, 0), 'Head': (-16, 0, 0), 'ArmR': (150, 0, 24), 'ArmL': (142, 0, -28), 'ForeR': (30, 0, 0), 'ForeL': (34, 0, 0), 'armR': hR(4.7, -4.6, G + 5, 60, w=0), 'armL': hR(-4.7, -4.3, G + 5, 60, w=0), 'legR': fR(2.4, 1.2, 1.2, -30), 'legL': fL(-2.4, 1.9, 1.6, -40)}
 LAND = {**CR, 'Head': (-14, 6, 0)}
-mv.clip('intro', 7.0, [B(0, 'linear', **up(AIR, 70)), B(.78, 'linear', **up(AIR, 62)), B(1.08, 'in', **LAND), B(1.18, 'out', Torso=(-39, 0, 0, 0, -2.0, .4), Chest=(-27, 0, 0)), B(1.42, 'smooth', Torso=(-34, 0, 0, 0, -1.6, .5), Chest=(-23, 0, 0)), B(1.62, 'linear', Head=(-12, 6, 0), Chest=(-24, 0, 0), Torso=(-34, 0, 0, 0, -1.65, .5)),
+mv.clip('intro', 7.0, [B(0, 'linear', **up(AIR, 70)), B(.78, 'linear', **up(AIR, 62)), B(1.08, 'in', **LAND), B(1.18, 'out', Torso=(-37, 0, 0, 0, -1.5, .4), Chest=(-27, 0, 0)), B(1.42, 'smooth', Torso=(-34, 0, 0, 0, -1.25, .5), Chest=(-23, 0, 0)), B(1.62, 'linear', Head=(-12, 6, 0), Chest=(-24, 0, 0), Torso=(-34, 0, 0, 0, -1.25, .5)),
     B(1.98, 'smooth', Head=(44, -4, 0), Jaw=(-8, 0, 0), armR=CR['armR'], armL=CR['armL'], Torso=(-30, 0, 0, 0, -1.45, .5)), B(2.08, 'linear', armR_free=(0, 0, 0), armL_free=(0, 0, 0))] + drum(2.24, 2, .17) + [B(2.24, 'smooth', Head=(12, 0, 0)),
     B(2.62, 'linear', Head=(8, 0, 0)), B(2.92, 'out', **COIL), B(3.2, 'linear', **COIL), B(3.35, 'out', **WIDE), B(3.5, 'linear', Chest=(21, 0, 0), Head=(30, 0, 0)), B(4.1, 'linear', Chest=(19, 5, 0), Head=(28, -10, 0), Jaw=(-41, 0, 0), ArmR=(24, -30, 70), ArmL=(18, 30, -76), Torso=WIDE['Torso'], ForeR=(62, 0, 0), ForeL=(70, 0, 0), HandR=(10, 0, 0), HandL=(10, 0, 0))] + slam(4.12, 5.2) + [
     B(5.68, 'linear', Head=(44, 0, 0), Jaw=(-20, 0, 0)), B(6.25, 'smooth', Torso=(-12, 6, 0, .1, -.8, .1), Chest=(-16, 10, 2), Head=(14, -16, 4), Jaw=(-14, 0, 0), armR=OFF, armL=OFF, ArmR=(26, 0, 22), ArmL=(16, 0, -26), ForeR=(40, 0, -4), ForeL=(46, 0, 4), HandR=(8, 0, -8), HandL=(6, 0, 8)), B(6.7, 'linear', Torso=(-12, 6, 0, .1, -.75, .1), Chest=(-14, 10, 2), Head=(12, -16, 4))],
     shake=[(3.3, 4.2, 1.8, 9, SH)], events={'whoosh': .8, 'land': 1.07, 'step': 2.4, 'burst': 3.2, 'roar': 3.35, 'signature': 5.2})
 
-if __name__ == '__main__': main(m); audit(m)
+if __name__ == '__main__': main(m); audit(m); floaters(m)

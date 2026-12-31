@@ -10,13 +10,27 @@ def solid_polygonize(s, draft=False):
     t, s.tris = s.tris, 10 ** 7; v0, f0 = _poly(s, draft); s.tris = t; vol = lambda v, f: abs((v[f][:, 0] * np.cross(v[f][:, 1], v[f][:, 2])).sum()); best = None; res = s.res * (2 if draft else 1)
     if len(f0) <= t: return v0, f0
     simp = lambda v, f, n, agg: fast_simplification.simplify(np.ascontiguousarray(v, F), np.ascontiguousarray(f, np.int32), target_count=n, agg=agg)
-    mids = [(v0, f0)] + [simp(v0, f0, t * k, 3) for k in (6, 3) if len(f0) > t * k * 2]
-    for (v1, f1), agg in ((x, g) for x in mids for g in (1, 2, 3, 4, 5, 6, 7, 8)):
-        v, f = simp(v1, f1, t, agg); v = v.astype(F)
+    def halve(v, f, g):                                  # gentle: never drop more than half of the faces per pass
+        while len(f) > t * 2.2:
+            n = len(f); v, f = simp(v, f, max(t * 2, n // 2), g)
+            if len(f) > n * .95: break
+        return v, f
+    def tries():
+        for g in (3, 5):
+            x = halve(v0, f0, g)
+            for agg in (2, 3, 5, 7): yield (*simp(*x, t, agg), .06)
+        t2, s.tris = s.tris, 10 ** 7; x = _poly(s, True); s.tris = t2                  # last resort: start from a coarser mesh
+        for g in (3, 5):
+            y = halve(*x, g)
+            for agg in (2, 3, 5, 7): yield (*simp(*y, t, agg), .08)
+    for v, f, good in tries():
+        v = v.astype(F)
         for _ in range(2): v = v - sdf_normal(s.d, v, res * .5) * clamp(s.d(v), -2 * res, 2 * res)[:, None] * .8
         if len(f) < 8: continue
         c = abs(1 - vol(v, f) / vol(v0, f0)) + 2 * max(0, len(f) / t - 1.03)
         if best is None or c < best[0]: best = c, v, f
+        if best[0] < good: break
+    if best[0] > .12: print('   %s: rough simplification (%.2f)' % (s.name, best[0]))
     v, f = best[1:]; a = v[f]; f = f[_len(np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0])) > 1e-7]; a = v[f]
     return v, f[:, ::-1] if (a[:, 0] * np.cross(a[:, 1], a[:, 2])).sum() < 0 else f
 kit.polygonize = solid_polygonize

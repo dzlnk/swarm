@@ -54,14 +54,14 @@ def _mix(A, B, w): return A if w <= 0 else B if w >= 1 else Slerp([0, 1], Ro.fro
 class Motion:
     """limbs: {'@FootR': (upper, lower, end or None, tip point if no end, pole)}; target key = (x, y, z, rx, ry, weight), offsets from the rest point.
     aims: {'@Staff': 'Staff'} world orientation (rx, ry, rz, 0, 0, weight). springs: {seg: (tip vector, Hz, damping, gravity 0..1, max angle)}."""
-    FPS = 20
+    FPS = 60
     def __init__(s, m, limbs=None, aims=None, springs=None): s.m, s.limbs, s.aims, s.springs, s.ref = m, limbs or {}, aims or {}, springs or {}, None
     def clip(s, name, dur, keys, loop=False, events=None, free=(False, False)):
         m = s.m; tr = {}
         for t, e, p in sorted(keys, key=lambda k: k[0]):
             for b, v in p.items():
                 assert b in m.segs or b[0] == '@', (name, b); v = tuple(v) + (0,) * (6 - len(v)); tr.setdefault(b, []).append((t, e, np.array(v, float)))
-        n = max(2, round(dur * s.FPS)); ts = [dur * i / n for i in range(n + 1)]; P = []; prev = {}
+        n = max(2, round(dur * s.FPS)); ts = [dur * i / n for i in range(n + 1)]; P = []; prev = {}; s.want = getattr(s, 'want', {}); s.want[name] = {}
         for t in ts:
             pose = {b: sample(k, t, dur, loop).copy() for b, k in tr.items() if b[0] != '@'}
             for tg, (up, lo, end, tip, pole) in s.limbs.items():
@@ -81,7 +81,7 @@ class Motion:
         baked = {b for tg in tr if tg in s.limbs for b in s.limbs[tg][:3] if b} | {s.aims[tg] for tg in tr if tg in s.aims}
         # springs, parents first (dict order)
         for sg, (vec, hz, damp, grav, lim) in s.springs.items():
-            S = m.segs[sg]; vec = np.array(vec, float); ln = np.linalg.norm(vec); x = vel = None; dt = dur / n; om = 2 * math.pi * hz; tw = []; base = []
+            S = m.segs[sg]; vec = np.array(vec, float); ln = np.linalg.norm(vec); x = vel = None; dt = dur / n; sub = max(2, round(160 * dt)); om = 2 * math.pi * hz; tw = []; base = []
             for pose in P:
                 PR, PT = m.world(pose)[S.parent]; a = pose.get(sg, np.zeros(6)); piv = PR @ (S.pivot + a[3:]) + PT; d = PR @ rotm(a[:3]).astype(float) @ vec; tw.append((PR, piv, d, a))
             idx = list(range(n)) * 3 + list(range(n + 1)) if loop else list(range(n + 1)); res = [None] * (n + 1)
@@ -90,7 +90,7 @@ class Motion:
                 PR, piv, d, a = tw[i]; goal = piv + _n(d * (1 - grav) + np.array([0, -ln, 0]) * grav) * ln
                 if x is None: x, vel = goal.copy(), np.zeros(3)
                 elif np.linalg.norm(goal - pg) > ln * 1.2: x += goal - pg
-                sub = 8; h = dt / sub
+                h = dt / sub
                 for q in range(sub):
                     g = pg + (goal - pg) * (q + 1) / sub if j else goal
                     vel += (om * om * (g - x) - 2 * damp * om * vel) * h; x = x + vel * h
@@ -154,3 +154,10 @@ def grid(m, clip, times, cols=6, yaw=20, size=(330, 330), path=None, **kw):
     from PIL import Image
     f = [shot(m, m.pose(clip, t), yaw, size=size, **kw) for t in times]; f += [np.zeros_like(f[0])] * (-len(f) % cols)
     p = path or os.path.join(PREV, '%s_%s.png' % (m.key, clip)); Image.fromarray(np.vstack([np.hstack(f[i:i + cols]) for i in range(0, len(f), cols)])).save(p); return p
+def montage(m, clips, n=7, yaw=45, size=(230, 250), path=None, **kw):
+    """One row per clip, one picture."""
+    from PIL import Image
+    rows = [np.hstack([shot(m, m.pose(c, m.clips[c]['dur'] * i / (n - 1)), yaw, size=size, **kw) for i in range(n)]) for c in clips]; p = path or os.path.join(PREV, m.key + '_clips.png'); Image.fromarray(np.vstack(rows)).save(p); return p
+def audit(m):
+    """Lowest point after the start of every clip."""
+    for c in m.clips: L = low(m, c, 24); q = min(L, key=lambda x: x[2]); print('  %-7s lowest %s, first/last %s %s' % (c, q, L[0][2], L[-1][2]))

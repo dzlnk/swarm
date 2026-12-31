@@ -94,7 +94,7 @@ h.paint(lambda P: clamp(noise(1.6, 2, 2)(P), 0, 1) * (P[:, 2] < -.5), 'face2', a
 for sx in (-1, 1): h.paint(egg((.46 * sx, 12.0, -1.4), (.52, .42, .6)).rot(0, 0, 20 * sx, (.46 * sx, 12.0, -1.4)), 'ice3', .22, .55)
 h.paint(egg((0, 11.18, -1.4), (.46, .19, .5)), 'ice3', .08, .7)
 # hair: long frozen locks, over the shoulders and down the back
-def lock(x0, z0, x1, y1, z1, r, w=.25, seed=0): return curve([(x0, 12.6, z0), (x0 * 1.22, 11.5, z0 + .03), (x0 * 1.08 + w * .3, 10.3, z0 * .8 + z1 * .25), ((x0 + x1) / 2 + w, (10 + y1) / 2, z1 * .8), (x1, y1, z1)], [r * .8, r, r * 1.05, r * .8, .03], 14)
+def lock(x0, z0, x1, y1, z1, r, w=.25, seed=0): return curve([(x0, 12.6, z0), (x0 * 1.22, 11.5, z0 + .03), (x0 * 1.08 + w * .3, 10.3, z0 * .8 + z1 * .25 - .35), ((x0 + x1) / 2 + w, (10 + y1) / 2, z1 * .8 - .7), (x1, y1, z1 - .75)], [r * .8, r, r * 1.05, r * .8, .03], 14)
 hair = union(*[lock(x, z, a, y, b, r, w) for x, z, a, y, b, r, w in ((1.12, -.52, 1.25, 7.5, -1.95, .24, .15), (-1.12, -.52, -1.35, 7.1, -1.95, .26, -.15), (1.22, -.22, 1.75, 8.2, -1.75, .20, .2), (-1.22, -.22, -1.8, 8.4, -1.75, .2, -.2), (1.05, -.72, .75, 8.7, -2.0, .11, .25), (-1.05, -.72, -.8, 8.3, -2.05, .12, -.3), (1.2, -.4, 1.5, 6.9, -2.0, .12, .4), (-1.2, -.4, -1.75, 6.5, -2.0, .12, -.3))])
 h.add(hair, 'hair', .03)
 h.paint(lambda P: on(hair, .04)(P) * clamp((10.6 - P[:, 1]) / 2.6, 0, 1), 'ice2', amount=.8); h.paint(lambda P: on(hair, .04)(P) * stripes(2.2, 'x', .4, .8)(P), 'hair2', amount=.5)
@@ -154,7 +154,8 @@ def sleeve(name, sx):
 sleeve('SleeveR', 1); sleeve('SleeveL', -1)
 
 # --- staff, held at (2.68, 4.72): in the rest pose it points forward (-Z); the claws hold a floating crystal ----------
-SX, SY = 2.68, 4.72
+WIDE = 1.26
+SX, SY = 2.68 * WIDE, 4.72
 st = m.seg('Staff', 'ForeR', (SX, SY, -.12), 1500, atlas=1, res=.055)
 st.add(curve([(SX, SY, 5.6), (SX + .05, SY + .04, 3), (SX - .03, SY, 0), (SX, SY - .04, -3), (SX, SY, -6.2)], [.13, .17, .16, .18, .2], 14), 'wood')
 st.add(shard((SX, SY, 5.0), (SX, SY, 6.9), .27, 5, .2), 'ice2', .02)
@@ -172,10 +173,17 @@ r = m.seg('Runes', 'Torso', (0, 8.6, -1.2), 200, res=.04, glow='#4fe3ff')
 r.add(shard((0, 7.95, -1.18), (0, 9.35, -1.34), .27, 6, .55, .0), 'ice')
 for sx in (-1, 1): r.add(shard((.22 * sx, 9.15, -1.28), (.85 * sx, 9.5, -1.17), .10, 4, .3), 'ice')
 # --- orbiting shards: four big ones, each with a splinter; the pivot is her axis, so ry is the orbit ----------------
-RAD = 5.3
+RAD = 6.4
 for i in range(4):
     q = math.radians(90 * i + 45); y = (8.7, 7.5, 9.3, 7.9)[i]; x, z = RAD * math.sin(q), RAD * math.cos(q); g = m.seg('Shard%d' % (i + 1), 'Torso', (0, y, 0), 56, glow=('#4fe3ff', '#9defff')[i % 2])
     L = (1.35, 1.0, 1.15, 1.2)[i]; tx, tz = math.cos(q), -math.sin(q); g.add(shard((x - tx * .25, y - L, z - tz * .25), (x + tx * .25, y + L * 1.1, z + tz * .25), .36, 5, .45, 0), 'ice'); g.add(shard((x - tx * .8, y - .5, z - tz * .8), (x - tx * .95, y + .45, z - tz * .95), .16, 4, .5, 0), 'ice')
+
+# --- a boss needs mass: everything below the neck is widened in one go ----------------------------------------------
+def widen(g, k):
+    f = v3((k, 1, k)); g.pivot = g.pivot * f; W = lambda h: Shape(lambda P: h.f(P / f) * 1.05, h.lo * f, h.hi * f)
+    g.ops = [(o, W(h), c, r, x) for o, h, c, r, x in g.ops]; g.paints = [(W(q) if isinstance(q, Shape) else (lambda P, q=q: q(P / f)), c, a, b) for q, c, a, b in g.paints]
+for n_, g_ in m.segs.items():
+    if n_ not in ('Head', 'Jaw', 'Eyes', 'Staff', 'Crystal') and n_[:5] != 'Shard': widen(g_, WIDE)
 
 # === animation ====================================================================================================
 # '@HandR/@HandL': hand position in rest coordinates of the torso + direction the elbow points to; '@Staff': world
@@ -187,7 +195,7 @@ def solve(s):
         for seg, a in (('Torso', .9), ('Head', 1.6), ('Jaw', 1.5)): s.pose[seg] = s.pose[seg] + np.array([a * n(58, 0), a * .6 * n(47, 2), a * .8 * n(53, 1), 0, 0, 0])
     R, T = s.W()['Torso']
     for up, low, x, h in (('ArmR', 'ForeR', 2.62, '@HandR'), ('ArmL', 'ForeL', -2.6, '@HandL')):
-        v = s.aux[h]; j = np.array([math.sin(t * 61 + x), math.sin(t * 52), 0]) * .05 * k; s.reach(up, low, (x, 4.9, -.1), R @ (v[:3] + j) + T, R @ v[3:6], rest=(0, 0, 1))
+        v = s.aux[h] * np.array([1.2, 1, 1.2, 1, 1, 1]); j = np.array([math.sin(t * 61 + x), math.sin(t * 52), 0]) * .05 * k; s.reach(up, low, (x * WIDE, 4.9, -.1), R @ (v[:3] + j) + T, R @ v[3:6], rest=(0, 0, 1))
     s.turn('Staff', R3(s.aux['@Staff'][:3]))
     s.pose['Crystal'] = np.array([0, 0, s.t / s.dur * 360. * max(1, round(s.dur / 4)), 0, 0, .12 * math.sin(2 * math.pi * s.t / s.dur * max(1, round(s.dur / 2)))])
     a, dr, dy = s.aux['@Orb'][:3]
@@ -195,7 +203,7 @@ def solve(s):
         q = math.radians(90 * i + 45 + a); b = 2 * math.pi * (s.t / s.dur * max(1, round(s.dur / 3.5)) + i / 4) if s.dur > 1.5 else 2 * math.pi * i / 4
         s.pose['Shard%d' % (i + 1)] = np.array([0, a, 0, dr * math.sin(q), dy + .35 * math.sin(b), dr * math.cos(q)])
     f = 2 * math.pi * max(1, round(s.dur * 1.3)) / s.dur; w = s.aux['@Wind']; g = .35 * abs(w[2]) + 4; w += np.array([g * math.sin(f * t + 1), 0, g * math.sin(f * t), 0, 0, 0])
-def dyn(seg, tip, lim, **k): return dict(seg=seg, tip=tip, lim=lim, **{**dict(k=26, g=6, c=4.5), **k})
+def dyn(seg, tip, lim, **k): return dict(seg=seg, tip=(tip[0] * WIDE, tip[1], tip[2] * WIDE), lim=lim, **{**dict(k=26, g=6, c=4.5), **k})
 bk = Baker(m, {}, solve, [dyn('Skirt', (0, .6, 0), (-13, 13, 13, 3), k=60, c=8), dyn('PanelF', (0, .5, -4.6), (-3, 42, 14, 8)), dyn('PanelB', (0, .4, 4.6), (-48, 3, 16, 8), k=18, c=3.6),
     dyn('PanelR', (4.6, 1, 0), (-14, 14, (-3, 42), 8)), dyn('PanelL', (-4.6, 1.2, 0), (-14, 14, (-42, 3), 8)),
     dyn('SleeveR', (2.5, 5.7, 4.1), (-10, 62, 30, 60), k=10, g=95, c=7), dyn('SleeveL', (-2.5, 5.7, 4.1), (-10, 62, 30, 60), k=10, g=95, c=7)])
@@ -236,11 +244,11 @@ bk.clip('spawn', .9, [(0, 'hold', O(Torso=(-20, 0, 0, 0, -18.5, 0), Orb=(0, -3, 
 bk.clip('death', 2.9, [(0, 'spline', I), (.14, 'out', O(Torso=(20, 10, 5, 0, 1.6, .6), Head=(26, -10, 8), Jaw=(-34, 0, 0), HandR=(5.4, 9.9, -.6, .4, -1, .5), HandL=(-5.4, 10.2, -.4, -.4, -1, .5), Orb=(60, 2.5, .6), Shake=(1,))),
     (.85, 'smooth', O(Torso=(16, -8, -6, 0, 2.2, .6), Head=(30, 14, -10), HandL=(-1.0, 9.9, -2.6, -1, -.3, .3), HandR=(5.0, 8.8, -1.2, .4, -1, .5), Orb=(170, 1.2, 1.0), Shake=(1.2,), Staff=(80, -20, 0))),
     (1.3, 'in', O(Torso=(-12, 6, 4, 0, -3.4, 0), Head=(-24, 0, 6), HandR=(4.4, 6.4, -1.8, .7, -.6, .4), HandL=(-3.8, 6.0, -2.0, -.7, -.6, .4), Orb=(230, 1.5, -5.4), Shake=(0,), Staff=(66, -45, 0), Eyes=(0, 0, 0), Jaw=(-14, 0, 0))),
-    (1.45, 'out', O(Torso=(-8, 6, 5, 0, -3.1, 0), Orb=(236, 1.7, -4.6))), (2.0, 'in', O(Torso=(-66, 14, 8, 0, -4.4, 1.4), Skirt=(46, 0, 0), PanelF=(20, 0, 0), PanelB=(30, 0, 0), PanelR=(46, 0, 0), PanelL=(46, 0, 0), Head=(16, 24, 10), HandR=(4.6, 9.8, -2.6, 1, .4, .3), HandL=(-4.0, 10.6, -2.4, -1, .4, .3), Staff=(8, -60, 0), Orb=(250, 2.2, -5.0), Eyes=(0, 0, .5))),
+    (1.45, 'out', O(Torso=(-8, 6, 5, 0, -3.1, 0), Orb=(236, 1.7, -4.6))), (2.0, 'in', O(Torso=(-66, 14, 8, 0, -4.4, 1.4), Skirt=(46, 0, 0), PanelF=(20, 0, 0), PanelB=(30, 0, 0), PanelR=(46, 0, 0), PanelL=(46, 0, 0), Head=(16, 24, 10), HandR=(4.6, 9.8, -2.6, 1, .4, .3), HandL=(-4.0, 10.6, -2.4, -1, .4, .3), Staff=(8, -60, 0), Orb=(250, 2.2, -5.0), Eyes=(0, 0, 0, 0, 0, 1.0))),
     (2.12, 'out', O(Torso=(-63, 14, 8, 0, -4.1, 1.4))), (2.3, 'linear', O(Torso=(-66, 14, 8, 0, -4.4, 1.4))), (2.9, 'in', O(Torso=(-66, 14, 8, 0, -17.5, 1.4), Orb=(250, 2.2, -9.0)))], events={'fall': 1.98}, hold=True)
 CR, CL = (-.5, 8.7, -2.35, 1, -.9, .1), (.9, 9.1, -2.0, -1, -.9, .1)
-bk.clip('intro', 7.0, [(0, 'hold', O(Torso=(-16, -30, 0, 0, 27, 0), Head=(-26, 0, 0), Eyes=(0, 0, .5), HandR=CR, HandL=CL, Staff=(64, 70, 0), Orb=(0, -2.3, 0), Wind=(0, 18, 0))), (.8, 'linear', O(Torso=(-16, -24, 0, 0, 21, 0), Orb=(100, -2.3, 0))),
-    (2.45, 'out', O(Torso=(-18, 0, 0, 0, 1.7, 0), Head=(-28, 0, 0), HandR=CR, HandL=CL, Staff=(64, 70, 0), Orb=(400, -2.3, 0), Wind=(0, 8, 0), Eyes=(0, 0, .5))), (2.62, 'out', O(Eyes=(0, 0, 0), Head=(-20, 0, 0))),
+bk.clip('intro', 7.0, [(0, 'hold', O(Torso=(-16, -30, 0, 0, 27, 0), Head=(-26, 0, 0), Eyes=(0, 0, 0, 0, 0, 1.0), HandR=CR, HandL=CL, Staff=(64, 70, 0), Orb=(0, -2.3, 0), Wind=(0, 18, 0))), (.8, 'linear', O(Torso=(-16, -24, 0, 0, 21, 0), Orb=(100, -2.3, 0))),
+    (2.45, 'out', O(Torso=(-18, 0, 0, 0, 1.7, 0), Head=(-28, 0, 0), HandR=CR, HandL=CL, Staff=(64, 70, 0), Orb=(400, -2.3, 0), Wind=(0, 8, 0), Eyes=(0, 0, 0, 0, 0, 1.0))), (2.62, 'out', O(Eyes=(0, 0, 0), Head=(-20, 0, 0))),
     (2.9, 'smooth', O(Torso=(-31, 0, 0, 0, .3, .5), Head=(4, 0, 0), HandR=(-.7, 8.3, -2.3, 1, -.5, .1), HandL=(1.1, 8.7, -2.0, -1, -.5, .1), Staff=(60, 74, 0), Orb=(450, -3.0, 0), Wind=(0, 0, 0))), (3.2, 'linear', O(Torso=(-32, 0, 0, 0, .25, .5), HandR=(-.7, 8.3, -2.3, 1, -.5, .1), HandL=(1.1, 8.7, -2.0, -1, -.5, .1), Staff=(60, 74, 0), Orb=(462, -3.1, 0), Head=(5, 0, 0), Jaw=(0, 0, 0), Shake=(.25,))),
     (3.33, 'out', O(Torso=(15, 0, 0, 0, 3.4, 0), Head=(14, 0, 0), Jaw=(-38, 0, 0), HandR=(5.9, 10.9, -.7, .4, -1, .5), HandL=(-5.9, 11.2, -.8, -.4, -1, .5), Staff=(84, -40, 0), Orb=(540, 3.6, 1.2), Shake=(1.3,), Wind=(0, 45, -20))), (3.5, 'out', O(Torso=(12, 0, 0, 0, 3.0, 0), Orb=(600, 3.0, .8))),
     (4.15, 'linear', O(Torso=(10, 0, 0, 0, 3.0, 0), Head=(18, 0, 0), Jaw=(-35, 0, 0), Orb=(760, 2.6, .8), Shake=(1,), HandR=(5.7, 10.7, -.9, .4, -1, .5), HandL=(-5.7, 11.0, -1.0, -.4, -1, .5), Wind=(0, 30, 0))),

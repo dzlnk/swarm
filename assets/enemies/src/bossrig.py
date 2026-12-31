@@ -37,7 +37,7 @@ class Rig:
     def hold(s, pose, prop, parent, orient):
         """Local angles that give a hand-held prop (child of parent) a world orientation (rx, ry, rz)."""
         W = s.m.world({k: np.array(tuple(v) + (0,) * (6 - len(v)), float) for k, v in pose.items() if k[0] != '@'}); return tuple(euler(W[parent][0].T @ rotm(orient)))
-    def clip(s, name, dur, keys, loop=False, events=None, lag=None, shake=(), fps=15, dense=None):
+    def clip(s, name, dur, keys, loop=False, events=None, lag=None, shake=(), fps=30, dense=None):
         """lag = {seg: seconds later}; shake = [(t0, t1, hz, decay, {seg: amplitudes})]; dense = f(t, pose) -> pose, sampled at fps."""
         m = s.m; zero = (0,) * 6
         if not loop: keys = [(0, 'spline', {**{n: zero for n in ('@R', '@L')}, **s.base})] + [k for k in keys]

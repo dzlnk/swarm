@@ -77,7 +77,7 @@ def bake_clip(m, name, dur, keys, limbs, loop=False, events=None, post=None, fps
     if not quiet:
         for k, v in miss.items(): print('  reach %s/%s: worst %.2f at %.2f, %d frames' % (name, k, *max((b, a) for a, b in v), len(v)))
 
-def chain_sim(m, frames, loop, segs, tip, g=70., drag=1.6, floor=.4, bodies=(), fk=None, stiff=0., ref=None):
+def chain_sim(m, frames, loop, segs, tip, g=70., drag=1.6, floor=.4, bodies=(), fk=None, stiff=0., ref=None, tipr=0.):
     """Hang `segs` (each the child of the one before) from their parent like a chain; tip = rest position of the free end.
     bodies: (segment, centre, radius) spheres that push it out. fk(t) -> 0..1 weight of hand made keys. stiff pulls towards the rest shape (tubes, straps)."""
     piv = [m.segs[s].pivot.astype(float) for s in segs] + [np.array(tip, float)]; ln = [np.linalg.norm(piv[i + 1] - piv[i]) for i in range(len(segs))]; par = m.segs[segs[0]].parent
@@ -85,7 +85,7 @@ def chain_sim(m, frames, loop, segs, tip, g=70., drag=1.6, floor=.4, bodies=(), 
     x = np.array(pts(Ws[0])); 
     if stiff == 0:
         for i in range(1, len(x)): x[i] = x[0] + (0, -sum(ln[:i]), 0)
-    v = np.zeros_like(x); h = 1 / 240.
+    v = np.zeros_like(x); h = 1 / 240.; fl = np.full(len(x) - 1, floor); fl[-1] += tipr
     def step(W0, W1, n):
         nonlocal x, v
         for j in range(n):
@@ -104,12 +104,15 @@ def chain_sim(m, frames, loop, segs, tip, g=70., drag=1.6, floor=.4, bodies=(), 
                     for i in range(1, len(x)):
                         d = x[i] - q; l = np.linalg.norm(d)
                         if l < r: x[i] += d / max(l, 1e-6) * (r - l)
-                lo = x[1:, 1] < floor; x[1:][lo, 1] = floor
+                x[1:, 1] = np.maximum(x[1:, 1], fl)
             for i in range(1, len(x)):                                  # exact lengths from the hand outwards
                 d = x[i] - x[i - 1]; x[i] = x[i - 1] + d / (np.linalg.norm(d) + 1e-9) * ln[i - 1]
             v = (x - old) / h; v[1:][x[1:, 1] < floor + .05] *= .97
             sp = np.linalg.norm(v, axis=1); v *= np.minimum(1, 90 / np.maximum(sp, 1e-6))[:, None]
-    step(Ws[0], Ws[0], 480); out = []; x0 = None
+    
+    if not loop and isinstance(ref, np.ndarray): x = ref - ref[0] + x[0]
+    else: step(Ws[0], Ws[0], 480)
+    out = []; x0 = None
     for rep in range(3 if loop else 1):
         out = [x.copy()]
         for i in range(1, len(frames)): step(Ws[i - 1], Ws[i], max(1, int(round((T[i] - T[i - 1]) / h)))); out.append(x.copy())

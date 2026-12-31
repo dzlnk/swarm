@@ -6,6 +6,7 @@ swinging cloth, and writes plain linear keys through Monster.clip, thinned so th
 import numpy as np, numba as nb, math
 from sdf import *
 from sdf import F
+import kit
 from kit import sample, EASES
 
 # --- fur ------------------------------------------------------------------------------------
@@ -95,11 +96,12 @@ def slerp(A, B, w):
     return A @ (np.eye(3) + math.sin(t) * K + (1 - math.cos(t)) * K @ K)
 
 class Mover:
-    def __init__(s, m, limbs, idle, lag=None, cloth=None, ground=None):
+    def __init__(s, m, limbs, idle, lag=None, cloth=None, tips=None):
         """limbs: channel -> (upper, lower, end segment, rest end point, pole). Channel value: (x, y, z, rx, ry, rz, w): world
         position of the end joint, world rotation of the end segment, w = 1 fully planted, 0 = plain joint rotations.
+        tips: arm channel -> (segment, [rest points]) that are kept above the ground, also with plain joint rotations.
         cloth: segment -> dict(tip=rest point, stiff, damp, grav). idle: full pose with all channels."""
-        s.m, s.limbs, s.idle, s.lag, s.cloth = m, limbs, idle, lag or {}, cloth or {}; s.err = {}
+        s.m, s.limbs, s.idle, s.lag, s.cloth = m, limbs, idle, lag or {}, cloth or {}; s.err = {}; s.tips = tips or {}
     def full(s, p):
         return {k: np.array(tuple(v) + (0,) * ((7 if k in s.limbs else 6) - len(v)), float) for k, v in p.items()}
     def chan(s, keys, dur, loop, base):
@@ -119,6 +121,8 @@ class Mover:
             g = m.segs[n]; v = pose.get(n, np.zeros(6)); R = rotm(v[:3]).astype(float); p = g.pivot.astype(float); l = (R, p + v[3:6] - R @ p)
             if g.parent is not None: A, T = world(g.parent); l = (A @ l[0], A @ l[1] + T)
             W[n] = l; return l
+        if 'look' in P and P['look'][3] > 0:                    # world orientation of the head: (rx, ry, rz, weight)
+            x = P['look']; A, T = world(m.segs['Head'].parent); h = pose.setdefault('Head', np.zeros(6)); h[:3] = euler(slerp(rotm(h[:3]).astype(float), A.T @ rotm(x[:3]).astype(float), min(1, x[3])), s.last.get('Head')); W.pop('Head', None)
         for c, (up, lo, end, e0, pole) in s.limbs.items():
             x = P[c]; w = min(1, max(0, x[6]))
             if w <= 0: continue
@@ -133,6 +137,15 @@ class Mover:
             Le = slerp(fe, (A @ Lu @ Ll).T @ rotm(x[3:6]).astype(float), w * (1 - min(1, max(0, P[c + '_free'][0])) if c + '_free' in P else w))
             for n, R in ((up, Lu), (lo, Ll), (end, Le)):
                 v = pose.setdefault(n, np.zeros(6)); v[:3] = euler(R, s.last.get(n))
+        for c, (seg, pts) in s.tips.items() if s.floor else ():
+            up, lo, end, e0, pole = s.limbs[c]; p0, p1, e0 = (np.asarray(q, float) for q in (m.segs[up].pivot, m.segs[lo].pivot, e0)); pr = nrm(np.asarray(pole, float))
+            for _ in range(3):
+                W.clear(); R, T = world(seg); lo_y = min((R @ np.asarray(q, float) + T)[1] for q in pts)
+                if lo_y >= -.02: break
+                A, TA = world(m.segs[up].parent); RL, TL = world(lo); RE, _t = world(end); wr = A.T @ (RL @ e0 + TL + (0, -lo_y, 0) - TA); K0 = A.T @ (RL @ p1 + TL - TA); h = p0 + pose.get(up, np.zeros(6))[3:6]
+                a, b = np.linalg.norm(p1 - p0), np.linalg.norm(e0 - p1); D = wr - h; dd = min(max(np.linalg.norm(D), abs(a - b) + .05), (a + b) * .999); u = nrm(D); q = K0 - h; q = nrm(q - (q @ u) * u); ca = (a * a + dd * dd - b * b) / (2 * a * dd)
+                K = h + a * (ca * u + math.sqrt(max(0, 1 - ca * ca)) * q); E = h + u * dd; Ru = frame(K - h, q) @ frame(p1 - p0, pr).T; Rl = frame(E - K, q) @ frame(e0 - p1, pr).T
+                for n, X in ((up, Ru), (lo, Ru.T @ Rl), (end, (A @ Rl).T @ RE)): v = pose.setdefault(n, np.zeros(6)); v[:3] = euler(X, s.last.get(n))
         for n in pose: s.last[n] = pose[n][:3].copy()
         return pose
     def swing(s, seq, dt, loop):
@@ -155,15 +168,16 @@ class Mover:
                     else:
                         z = nrm(axv); K = np.array([[0, -z[2], z[1]], [z[2], 0, -z[0]], [-z[1], z[0], 0]]); R = np.eye(3) + math.sin(an) * K + (1 - math.cos(an)) * K @ K
                     last = euler(R, last)
+                    if 'rx' in c: last[0] = min(c['rx'][1], max(c['rx'][0], last[0]))
                     if q == passes - 1: f[n] = np.r_[last, 0, 0, 0]
-    def clip(s, name, dur, keys, loop=False, events=None, shake=(), base=None, end=True, fps=30, tol=(.45, .025), hide=None, lag=1.):
+    def clip(s, name, dur, keys, loop=False, events=None, shake=(), base=None, end=True, fps=30, tol=(.45, .025), floor=99., lag=1.):
         """keys as in Monster.clip but with limb channels. Missing channels hold the idle pose; end=True returns to idle.
-        shake: [(t0, t1, degrees, Hz, segments)]. hide=(t, dy): model is dy lower/higher until t (hold)."""
+        shake: [(t0, t1, degrees, Hz, segments)]. floor: time until which hands are kept above the ground."""
         m = s.m; base = {**s.idle, **(base or {})}; keys = list(keys)
         if end and not loop: keys.append((dur, 'smooth', s.idle))
         tr = s.chan(keys, dur, loop, base); n = int(round(dur * fps)); ts = np.linspace(0, dur, n + 1); s.err = {}; s.last = {}; seq = []
         for t in ts:
-            s.t = float(t)
+            s.t = float(t); s.floor = s.t <= floor
             P = {}
             for c, ks in tr.items():
                 l = s.lag.get(c, 0) * lag
@@ -203,3 +217,23 @@ def audit(m, clips=None, fps=15):
                 g = q[(q[:, 1] < 8) & (q[:, 1] > 0)]; wd = max(wd, np.abs(g[:, 0]).max() if len(g) else 0)
             if fr < -.35: sunk.append(round(float(t), 2))
         print('   %-7s low %s  half width %.1f  under ground at %s' % (n, lo, wd, sunk[:12]))
+
+def floaters(m, gap=.03):
+    """Loose mesh islands that touch no other part of the model in the rest pose."""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    isl = []
+    for n, (v, f) in m.built['mesh'].items():
+        k, l = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(len(v),) * 2), directed=False); c = np.bincount(l)
+        for i in range(k):
+            if c[i] < c.max() or m.segs[n].glow: isl.append((n, v[l == i]))
+    for n, v in isl:
+        near = [o for o in m.segs if o != n]; d = min(float(m.segs[o].d(v.astype(F)).min()) for o in near)
+        if d > gap: print('   loose: %s %d verts at %s, gap %.2f' % (n, len(v), np.round(v.mean(0), 2), d))
+        elif not m.segs[n].glow: print('   island: %s %d verts at %s (touches others)' % (n, len(v), np.round(v.mean(0), 2)))
+
+def _polygonize(s, draft=False, base=kit.polygonize):
+    """kit.polygonize without the few-vertex shards that simplification leaves behind."""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    v, f = base(s, draft); k, l = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(len(v),) * 2), directed=False)
+    c = np.bincount(l[f[:, 0]], minlength=k); f = f[c[l[f[:, 0]]] >= 12]; u, i = np.unique(f, return_inverse=True); return v[u], i.reshape(-1, 3).astype(np.int32)
+kit.polygonize = _polygonize

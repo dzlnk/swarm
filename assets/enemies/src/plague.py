@@ -162,16 +162,17 @@ m.mirror(le, 'LegL')
 for n in ('ArmR', 'ArmL', 'ForeR', 'ForeL'): m.segs[n].atlas = 1
 
 # --- final proportions: broad chest, big head, long arms
-for n in ('Torso', 'LapelR', 'LapelL', 'Brew'): xf(m.segs[n], (1.2, 1, 1.08), (0, 0, 0))
-for n in ('CoatFR', 'CoatFL', 'CoatSR', 'CoatSL', 'CoatBR', 'CoatBL'): xf(m.segs[n], (1.18, 1, 1.08), (0, 0, 0))
+for n in ('Torso', 'LapelR', 'LapelL', 'Brew'): xf(m.segs[n], (1.42, 1.02, 1.22), (0, 6.6, 0))
+for n in ('CoatFR', 'CoatFL', 'CoatSR', 'CoatSL', 'CoatBR', 'CoatBL'): xf(m.segs[n], (1.36, 1, 1.24), (0, 0, 0))
+for k in 'RL': xf(m.segs['Leg' + k], 1.15, (0, 0, 0), (.25 if k == 'R' else -.25, 0, 0))
 for n in ('Head', 'Jaw', 'Lens', 'LensRing', 'Hat'): xf(m.segs[n], 1.14, (0, 11.6, -.7), (0, -.62, -.35))
-SH = np.array((2.05, 10.15, .1)); mv = np.array((.65, .1, 0))
-for n in ('ArmR', 'ArmL', 'ForeR', 'ForeL'): k = 1 if n[-1] == 'R' else -1; xf(m.segs[n], 1.14, SH * (k, 1, 1), mv * (k, 1, 1))
-for n in ('Staff', 'Lantern', 'LanternGlow'): xf(m.segs[n], 1.04, GR, (np.array(GR) - SH) * .14 + mv)
+SH = np.array((2.05, 10.15, .1)); mv = np.array((1.1, .1, 0)); AS = 1.22
+for n in ('ArmR', 'ArmL', 'ForeR', 'ForeL'): k = 1 if n[-1] == 'R' else -1; xf(m.segs[n], AS, SH * (k, 1, 1), mv * (k, 1, 1))
+for n in ('Staff', 'Lantern', 'LanternGlow'): xf(m.segs[n], 1.04, GR, (np.array(GR) - SH) * (AS - 1) + mv)
 
 # --- motion ------------------------------------------------------------------------------------------------------
 PAN = dict(CoatFR=36, CoatFL=-36, CoatSR=92, CoatSL=-92, CoatBR=153, CoatBL=-153); LB = 7.3 * 1.04; G0 = m.segs['Staff'].pivot.astype(float)
-GL = tuple((np.array((-2.6, 4.2, -.2)) - SH * (-1, 1, 1)) * 1.14 + SH * (-1, 1, 1) + mv * (-1, 1, 1))
+GL = tuple((np.array((-2.6, 4.2, -.2)) - SH * (-1, 1, 1)) * AS + SH * (-1, 1, 1) + mv * (-1, 1, 1))
 sp = {'Hat': ((0, 3, 0), 2.6, .3, 0, 14), 'LegR': ((0, -4.5, 0), .9, .4, .55, 55), 'LegL': ((0, -4.5, 0), .8, .4, .55, 55), 'Lantern': ((0, 0, 1.9), .85, .16, 1, 150)}
 for n_, a_ in PAN.items(): q_ = math.radians(a_); sp[n_] = ((2.2 * math.sin(q_), -5.5, -2.2 * math.cos(q_)), .95 + .1 * math.cos(q_ * 3), .36, .3, 70)
 M = Motion(m, limbs={'@HandR': ('ArmR', 'ForeR', None, tuple(G0), (.55, 0, 1)), '@HandL': ('ArmL', 'ForeL', None, GL, (-.55, 0, 1))}, aims={'@Staff': 'Staff'}, springs=sp)
@@ -201,23 +202,23 @@ M.clip('roar', 2.0, [(0, 'spline', I), (.34, 'smooth', {'Torso': (-24, 0, 0, 0, 
     (.42, 'linear', {'Torso': (-25, 0, 0, 0, .25, .2)}), (.55, 'back', {**R1, **st(5.6, 1.2, -1.8, 80, -60)})] + shake(.55, 1.45, R1, TR) + [(1.55, 'smooth', {**R1, **st(5.6, 1.2, -1.8, 80, -60)}), (2.0, 'smooth', I)], events={'roar': .5})
 M.clip('slam', 2.2, [(0, 'spline', I), (.75, 'smooth', {'Torso': (12, -14, -4, 0, 4.0, .8), 'Head': (-8, 12, 0), 'ArmL': (150, 0, -34), 'ForeL': (40, 0, 0), 'LapelR': (0, -40, 0), 'LapelL': (0, 40, 0), 'LegR': (-40, 0, 4), 'LegL': (-20, 0, -4), **flare(-2), **st(3.4, 8.2, -2.4, 100, -10)}),
     (1.0, 'linear', {'Torso': (14, -17, -5, 0, 4.3, .9), 'Head': (-12, 14, 0), **st(3.4, 8.7, -2.2, 103, -10)}),
-    (1.15, 'in', {'Torso': (-30, 8, 3, 0, -.9, -1.0), 'Head': (24, -6, 0), 'Jaw': (-30, 0, 0), 'ArmL': (40, 0, -70), 'ForeL': (20, 0, 0), 'LapelR': (0, -100, 0), 'LapelL': (0, 100, 0), 'LegR': (52, 0, 10), 'LegL': (-32, 0, -10, 0, .6, 0), **flare(30), **st(2.6, 0, -5.6, 87, 0)}),
-    (1.3, 'out', {'Torso': (-34, 9, 3, 0, -1.1, -1.0)}), (1.6, 'smooth', {'Torso': (-31, 8, 3, 0, -.95, -1.0), **flare(16), **st(2.6, 0, -5.6, 87, 0)}), (2.2, 'smooth', I)], events={'hit': 1.15})
+    (1.15, 'in', {'Torso': (-30, 8, 3, 0, .1, -1.0), 'Head': (24, -6, 0), 'Jaw': (-30, 0, 0), 'ArmL': (40, 0, -70), 'ForeL': (20, 0, 0), 'LapelR': (0, -100, 0), 'LapelL': (0, 100, 0), 'LegR': (52, 0, 10), 'LegL': (-32, 0, -10, 0, .6, 0), **flare(30), **st(2.6, 0, -5.6, 87, 0)}),
+    (1.3, 'out', {'Torso': (-34, 9, 3, 0, -.1, -1.0)}), (1.6, 'smooth', {'Torso': (-31, 8, 3, 0, 0, -1.0), **flare(16), **st(2.6, 0, -5.6, 87, 0)}), (2.2, 'smooth', I)], events={'hit': 1.15})
 CH = {'Torso': (-52, 0, 0, 0, 1.7, -1.5), 'Head': (44, 0, 0), 'Jaw': (-30, 0, 0), 'ArmL': (-20, 0, -52), 'ForeL': (24, 0, 0), 'LegR': (-24, 0, 4), 'LegL': (-10, 0, -4), 'LapelR': (0, -60, 0), 'LapelL': (0, 60, 0), **flare(6, 0, 8), '@HandR': (.4, 3.2, -4.4, 0, 0, 1), '@Staff': (14, 6, 0, 0, 0, 1)}
 M.clip('charge', 2.0, [(0, 'spline', I), (.7, 'smooth', {'Torso': (14, -34, -4, 0, 1.0, 2.2), 'Head': (-12, 34, 4), 'ArmL': (74, 0, -6), 'ForeL': (52, 0, 0), 'LapelR': (0, 0, 0), 'LapelL': (0, 0, 0), '@HandR': (1.6, 4.2, 2.6, 0, 0, 1), '@Staff': (22, 0, 0, 0, 0, 1)}),
     (1.0, 'linear', {'Torso': (17, -40, -5, 0, .7, 2.6), 'Head': (-14, 40, 4), '@HandR': (1.7, 4.0, 3.1, 0, 0, 1)}), (1.15, 'in', CH)] + shake(1.15, 2.0, CH, {'Torso': (1, 1.5, 2, .05, .1, 0), 'Head': (1.5, 2, 1), 'ArmL': (4, 0, 4)}, .1, fade=1), events={'hit': 1.0}, free=(False, True))
 RN = {'Torso': (12, 10, 2, 0, 3.0, 0), 'Head': (28, -4, 0), 'Jaw': (-26, 0, 0), 'ArmL': (158, 0, -38), 'ForeL': (16, 0, 0), 'LapelR': (0, -80, 0), 'LapelL': (0, 80, 0), **flare(20)}
-M.clip('rain', 2.2, [(0, 'spline', I), (.6, 'smooth', {'Torso': (-22, -10, 0, 0, .1, 0), 'Head': (-8, 6, 0), 'ArmL': (46, 0, 10), 'ForeL': (84, 0, 0), 'LapelR': (0, 0, 0), 'LapelL': (0, 0, 0), **flare(0), **st(3.8, 0, -4.0, 86)}), (.8, 'linear', {'Torso': (-24, -12, 0, 0, -.05, 0)}),
+M.clip('rain', 2.2, [(0, 'spline', I), (.6, 'smooth', {'Torso': (-22, -10, 0, 0, .4, 0), 'Head': (-8, 6, 0), 'ArmL': (46, 0, 10), 'ForeL': (84, 0, 0), 'LapelR': (0, 0, 0), 'LapelL': (0, 0, 0), **flare(0), **st(3.8, 0, -4.0, 86)}), (.8, 'linear', {'Torso': (-24, -12, 0, 0, -.05, 0)}),
     (1.15, 'back', {**RN, **st(3.6, 7.4, -2.6, 88)})] + shake(1.15, 1.6, RN, {'Torso': (.8, 1, .5, 0, .08, 0), 'Head': (1.5, 2, 1), 'ArmL': (3, 0, 3)}) + [(1.6, 'linear', st(3.6, 7.6, -2.6, 88)), (2.2, 'smooth', I)], events={'hit': 1.1})
 SU = {'Torso': (6, 14, 3, 0, 1.5, .2), 'Head': (4, -14, -6), 'Jaw': (-16, 0, 0), 'ArmL': (104, 0, -34), 'ForeL': (42, 0, 0), 'LapelR': (0, -70, 0), 'LapelL': (0, 70, 0), **flare(16)}
-M.clip('summon', 2.2, [(0, 'spline', I), (.65, 'smooth', {'Torso': (-38, 12, 2, 0, -.6, 0), 'Head': (14, -8, 0), 'ArmL': (30, 0, -20), 'ForeL': (6, 0, 0), 'LegR': (34, 0, 4), 'LegL': (-14, 0, -4), **st(4.4, 0, -3.8, 82, -20)}), (.9, 'linear', {'Torso': (-40, 14, 2, 0, -.7, 0), 'ArmL': (34, 0, -10)}),
+M.clip('summon', 2.2, [(0, 'spline', I), (.65, 'smooth', {'Torso': (-38, 12, 2, 0, .2, 0), 'Head': (14, -8, 0), 'ArmL': (30, 0, -20), 'ForeL': (6, 0, 0), 'LegR': (34, 0, 4), 'LegL': (-14, 0, -4), **st(4.4, 0, -3.8, 82, -20)}), (.9, 'linear', {'Torso': (-40, 14, 2, 0, .1, 0), 'ArmL': (34, 0, -10)}),
     (1.25, 'back', {**SU, **st(4.8, 1.6, -3.0, 88, -30)})] + shake(1.25, 1.75, SU, {'Torso': (.6, 1, .5), 'Head': (1, 2, 1), 'ArmL': (3, 0, 3), 'ForeL': (4, 0, 4)}) + [(1.75, 'smooth', st(4.8, 1.6, -3.0, 88, -30)), (2.2, 'smooth', I)], events={'hit': 1.2})
 M.clip('spawn', .9, [(0, 'hold', {**I, 'Torso': (-10, -50, 0, 0, -20, 0), 'Head': (-30, 0, 0), 'ArmL': (50, 0, 14), 'ForeL': (90, 0, 0), **st(3.6, -21, -3.0, 86, -20)}), (.62, 'out', {'Torso': (6, 10, 2, 0, 2.2, 0), 'Head': (16, -8, 0), 'Jaw': (-24, 0, 0), 'ArmL': (60, 0, -70), 'ForeL': (40, 0, 0), **flare(10), **st(4.4, 1.5, -3.4, 88, -30)}), (.9, 'smooth', I)], events={'burst': .12}, free=(True, False))
 D1 = {'Torso': (10, 6, 6, 0, 1.4, .6), 'Head': (30, -6, 14), 'Jaw': (-34, 0, 0), 'ArmL': (96, 0, -60), 'ForeL': (70, 0, 0), 'LapelR': (0, -110, 0), 'LapelL': (0, 110, 0)}
 M.clip('death', 2.9, [(0, 'spline', I), (.22, 'out', {**D1, **st(4.8, .4, -2.8, 92, -20)})] + shake(.22, .95, D1, {'Torso': (2, 4, 2, .1, .1, 0), 'Head': (4, 6, 4), 'ArmL': (6, 0, 6)}, .07, fade=1) +
     [(.95, 'linear', st(4.8, .3, -2.8, 88, -20)), (1.35, 'in', {'Torso': (-8, 4, -4, 0, -4.0, 0), 'Head': (-14, 6, -10), 'ArmL': (40, 0, -40), 'ForeL': (50, 0, 0), 'LegR': (78, 0, 14), 'LegL': (70, 0, -14), **flare(34), **st(4.6, 0, -3.0, 82, -20)}),
      (1.6, 'out', {'Torso': (-4, 6, -5, 0, -3.8, 0), 'Head': (6, 4, 8), **st(4.6, 0, -3.0, 82, -20)}), (2.0, 'in', {'Torso': (-76, 10, -6, 0, -4.6, -2.2), 'Head': (22, 30, 10), 'Jaw': (-20, 0, 0), 'ArmL': (84, 0, -50), 'ForeL': (20, 0, 0), **flare(20), **st(4.6, .3, -3.4, 8, -34)}),
-     (2.12, 'out', {'Torso': (-72, 10, -6, 0, -4.35, -2.2)}), (2.25, 'in', {'Torso': (-76, 10, -6, 0, -4.7, -2.2)}), (2.45, 'linear', {'Torso': (-76, 10, -6, 0, -4.7, -2.2), **st(4.6, .3, -3.4, 8, -34)}), (2.9, 'in', {'Torso': (-76, 10, -6, 0, -14, -2.2), **st(4.6, -8, -3.4, 8, -34)})], events={'fall': 2.0}, free=(False, True))
+     (2.12, 'out', {'Torso': (-72, 10, -6, 0, -4.35, -2.2)}), (2.25, 'in', {'Torso': (-76, 10, -6, 0, -4.7, -2.2)}), (2.45, 'linear', {'Torso': (-76, 10, -6, 0, -4.7, -2.2), **st(4.6, .3, -3.4, 8, -34)}), (2.9, 'in', {'Torso': (-76, 10, -6, 0, -20, -2.2), **st(4.6, -14, -3.4, 8, -34)})], events={'fall': 2.0}, free=(False, True))
 # intro: 0.8 rise from the pool, 2.6 lenses ignite, 3.2 coat torn open, 5.0 the staff strikes
 off = {'Lens': (0, 0, 0, 0, 0, .75), 'LensRing': (0, 0, 0, 0, 0, .75)}; on = {'Lens': (0, 0, 0), 'LensRing': (0, 0, 0)}
 BOW = {'Head': (-44, 0, 0), 'Hat': (-10, 0, 0), 'ArmL': (58, 0, 26), 'ForeL': (88, 0, 30), 'LapelR': (0, 0, 0), 'LapelL': (0, 0, 0), 'Jaw': (0, 0, 0)}
@@ -226,13 +227,13 @@ HERO = {'Torso': (-3, 16, 2, 0, 1.1, 0), 'Head': (0, -18, 8), 'Jaw': (0, 0, 0), 
 M.clip('intro', 7.0, [(0, 'hold', {**I, **BOW, **off, 'Torso': (-14, 70, 0, 0, -22, 0), **flare(-3), **st(2.6, -22, -3.2, 88)}), (.8, 'linear', {'Torso': (-14, 60, 0, 0, -20, 0), **st(2.6, -20.4, -3.2, 88)}),
     (1.3, 'spline', {'Torso': (-14, 36, 0, 0, -12, 0), **st(2.6, -12, -3.2, 88)}), (1.9, 'spline', {'Torso': (-14, 12, 0, 0, -3.6, 0), **st(2.6, -4.2, -3.2, 88)}),
     (2.45, 'spline', {**BOW, **off, 'Torso': (-15, 0, 0, 0, 1.3, 0), **flare(0), **st(2.6, 0, -3.2, 87)}), (2.62, 'back', on),
-    (2.9, 'smooth', {'Torso': (-32, 0, 0, 0, .1, .5), 'Head': (12, 0, 10), 'Hat': (-4, 0, 0), 'ArmL': (60, 0, 34), 'ForeL': (100, 0, 30), 'LegR': (14, 0, 0), 'LegL': (14, 0, 0), **flare(-8), **st(3.0, 0, -3.6, 80)}),
-    (3.2, 'hold', {'Torso': (-32, 0, 0, 0, .1, .5), 'Head': (12, 0, 10), 'ArmL': (60, 0, 34), 'ForeL': (100, 0, 30), **flare(-8), **st(3.0, 0, -3.6, 80)}),
+    (2.9, 'smooth', {'Torso': (-32, 0, 0, 0, .1, .5), 'Head': (12, 0, 10), 'Hat': (-4, 0, 0), 'ArmL': (34, 0, 14), 'ForeL': (72, 0, 24), 'LegR': (14, 0, 0), 'LegL': (14, 0, 0), **flare(-8), **st(3.0, 0, -3.6, 80)}),
+    (3.2, 'hold', {'Torso': (-32, 0, 0, 0, .1, .5), 'Head': (12, 0, 10), 'ArmL': (34, 0, 14), 'ForeL': (72, 0, 24), **flare(-8), **st(3.0, 0, -3.6, 80)}),
     (3.34, 'back', {**X, **st(6.4, 2.4, -1.4, 82, -70)})] + shake(3.34, 4.2, X, {**TR, 'ArmL': (4, 0, 5)}, fade=.6) + [(4.2, 'smooth', {**flare(34), **st(6.4, 2.4, -1.4, 82, -70)}),
     (4.68, 'smooth', {'Torso': (16, -26, -5, 0, 4.4, 1.0), 'Head': (-12, 24, 0), 'Jaw': (-8, 0, 0), 'ArmL': (120, 0, -52), 'ForeL': (50, 0, 0), 'LapelR': (0, -60, 0), 'LapelL': (0, 60, 0), 'LegR': (-36, 0, 4), 'LegL': (-18, 0, -4), **flare(0), **st(3.4, 9.0, -2.0, 104, -10)}),
     (4.86, 'linear', {'Torso': (18, -29, -6, 0, 4.7, 1.1), 'Head': (-15, 27, 0), **st(3.4, 9.5, -1.8, 107, -10)}),
-    (5.0, 'in', {'Torso': (-28, 10, 3, 0, -.7, -1.0), 'Head': (24, -8, 0), 'Jaw': (-34, 0, 0), 'ArmL': (30, 0, -82), 'ForeL': (18, 0, 0), 'LapelR': (0, -110, 0), 'LapelL': (0, 110, 0), 'LegR': (50, 0, 10), 'LegL': (-30, 0, -10, 0, .5, 0), **flare(44), **st(2.8, 0, -5.4, 87)}),
-    (5.15, 'out', {'Torso': (-31, 11, 3, 0, -.9, -1.0)}), (5.8, 'smooth', {'Torso': (-27, 10, 3, 0, -.6, -1.0), 'Jaw': (-10, 0, 0), 'LapelR': (0, -80, 0), 'LapelL': (0, 80, 0), **flare(18), **st(2.8, 0, -5.4, 87)}),
+    (5.0, 'in', {'Torso': (-28, 10, 3, 0, .1, -1.0), 'Head': (24, -8, 0), 'Jaw': (-34, 0, 0), 'ArmL': (30, 0, -82), 'ForeL': (18, 0, 0), 'LapelR': (0, -110, 0), 'LapelL': (0, 110, 0), 'LegR': (50, 0, 10), 'LegL': (-30, 0, -10, 0, .5, 0), **flare(44), **st(2.8, 0, -5.4, 87)}),
+    (5.15, 'out', {'Torso': (-31, 11, 3, 0, -.05, -1.0)}), (5.8, 'smooth', {'Torso': (-27, 10, 3, 0, .1, -1.0), 'Jaw': (-10, 0, 0), 'LapelR': (0, -80, 0), 'LapelL': (0, 80, 0), **flare(18), **st(2.8, 0, -5.4, 87)}),
     (6.4, 'smooth', {**HERO, **st(4.6, 0, -3.8, 85, -24)}), (6.7, 'linear', {'Torso': (-3, 17, 2, 0, 1.2, 0), 'Head': (1, -19, 9), **st(4.6, 0, -3.8, 85, -24)}), (7.0, 'smooth', {**I, 'Hat': (0, 0, 0)})],
     events={'rise': .8, 'burst': 3.2, 'roar': 3.35, 'whoosh': 4.86, 'signature': 5.0}, free=(True, False))
 
@@ -242,7 +243,6 @@ if __name__ == '__main__':
     else:
         build(m, a == 'draft'); print(sheet(m, pose=PREVIEW, zoom=.85, center=(0, 8.6, 0)))
         look(m, 'Plague_face', [dict(pose=PREVIEW, yaw=20, pitch=-4, zoom=3, center=(0, 12.8, -1.5)), dict(pose=m.pose('roar', .8), yaw=10, pitch=1, zoom=1.0), dict(pose=PREVIEW, yaw=-50, pitch=0, zoom=2.4, center=(0, 11, -1)), dict(pose=PREVIEW, yaw=150, pitch=5, zoom=2, center=(0, 10, 0))])
-    IT = [.8, 1.2, 1.6, 2.0, 2.45, 2.62, 2.95, 3.2, 3.27, 3.34, 3.7, 4.2, 4.68, 4.86, 4.95, 5.0, 5.2, 5.8, 6.2, 6.6, 7.0]
-    for c in sys.argv[2:]:
-        d = m.clips[c]['dur']; print(c, 'lowest', sorted(low(m, c, 30), key=lambda x: x[2])[:3])
-        grid(m, c, IT if c == 'intro' else [d * i / 11 for i in range(12)], 7 if c == 'intro' else 6, 12 if c == 'intro' else 50, (280, 330), zoom=.72, center=(0, 8.6, 0))
+    if 'clips' in sys.argv:
+        audit(m); kw = dict(zoom=.68, center=(0, 8.2, 0)); montage(m, ['walk', 'attack', 'slam', 'charge'], path=os.path.join(PREV, 'Plague_clips1.png'), **kw); montage(m, ['rain', 'summon', 'spawn', 'death'], path=os.path.join(PREV, 'Plague_clips2.png'), **kw)
+        grid(m, 'intro', [.8, 1.4, 2.0, 2.45, 2.95, 3.2, 3.27, 3.35, 4.2, 4.86, 5.0, 5.8, 6.5, 7.0], 7, 12, (280, 330), zoom=.72, center=(0, 8.6, 0))
