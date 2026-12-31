@@ -102,7 +102,7 @@ local function add(
 	turn: Vector3?,
 	neon: boolean?
 )
-	table.insert(design.pieces, {
+	local piece: Piece = {
 		joint = joint,
 		size = size,
 		at = at,
@@ -110,7 +110,8 @@ local function add(
 		color = color,
 		shape = shape or "box",
 		neon = neon == true,
-	})
+	}
+	table.insert(design.pieces, piece)
 end
 
 local function addJoint(design: Design, name: string, parent: string?, pivot: Vector3)
@@ -206,6 +207,14 @@ local function walker(skin: Color3, eye: Color3): Design
 	return design
 end
 
+local function recolor(design: Design, from: Color3, to: Color3)
+	for _, piece in design.pieces do
+		if piece.color == from then
+			piece.color = to
+		end
+	end
+end
+
 local designs: { [string]: (skin: Color3) -> Design } = {}
 
 function designs.Walker(skin)
@@ -253,7 +262,8 @@ end
 
 function designs.Frozen(skin)
 	local design = walker(skin, rgb(120, 235, 255))
-	design.pieces[1].color = rgb(70, 104, 140)
+	recolor(design, design.pieces[1].color, rgb(70, 104, 140))
+	recolor(design, rgb(158, 48, 62), rgb(210, 245, 255))
 	add(design, "Body", v3(0.4, 1.2, 0.4), v3(-0.75, 2.2, 0.2), rgb(190, 240, 255), "wedge", v3(0, 0, 18))
 	add(design, "Body", v3(0.35, 0.9, 0.35), v3(0.7, 2.1, 0.1), rgb(190, 240, 255), "wedge", v3(0, 180, 22))
 	return design
@@ -261,7 +271,7 @@ end
 
 function designs.SnowRunner(skin)
 	local design = designs.Runner(rgb(150, 190, 215))
-	design.pieces[1].color = skin
+	recolor(design, design.pieces[1].color, skin)
 	add(design, "Head", v3(1.4, 0.7, 1.45), v3(0, 1.25, 0.05), rgb(60, 110, 170)) -- czapka
 	add(design, "Head", v3(0.5, 0.5, 0.5), v3(0, 1.75, 0.1), WHITE, "ball")
 	return design
@@ -291,7 +301,9 @@ end
 
 function designs.Burned(skin)
 	local design = walker(skin, rgb(255, 170, 40))
-	design.pieces[1].color = rgb(48, 40, 44)
+	recolor(design, design.pieces[1].color, rgb(48, 40, 44))
+	recolor(design, rgb(158, 48, 62), rgb(255, 120, 30))
+	recolor(design, rgb(52, 78, 132), rgb(58, 48, 50))
 	add(design, "Body", v3(0.25, 1.3, 0.1), v3(-0.3, 1, -0.53), rgb(255, 120, 30), "box", v3(0, 0, 24), true)
 	add(design, "Body", v3(0.2, 0.9, 0.1), v3(0.45, 0.9, -0.53), rgb(255, 120, 30), "box", v3(0, 0, -30), true)
 	return design
@@ -389,7 +401,7 @@ end
 function designs.Mutant(skin)
 	local head = v3(1.3, 1.2, 1.4)
 	local design = human({
-		leg = 2, legW = 1.05, w = 3, h = 3.1, d = 1.9, head = head, arm = 3.8, armW = 0.95, elbows = true,
+		leg = 2, legW = 1.05, w = 3, h = 3.1, d = 1.9, head = head, arm = 3.2, armW = 0.95, elbows = true,
 		skin = skin, shirt = dark(skin, 0.25), pants = rgb(78, 62, 92), style = "brute", lean = 0.28, neck = 0.6, drop = 0.3,
 	})
 	face(design, head, rgb(255, 240, 80), 0.36, 0.34, 0.66, 0.55)
@@ -455,7 +467,7 @@ function designs.Yeti(skin)
 	local head = v3(1.8, 1.6, 1.6)
 	local blue = rgb(96, 140, 190)
 	local design = human({
-		leg = 1.7, legW = 1.25, w = 3.3, h = 3, d = 2.2, head = head, arm = 4, armW = 1.25, elbows = true,
+		leg = 1.7, legW = 1.25, w = 3.3, h = 3, d = 2.2, head = head, arm = 3.4, armW = 1.25, elbows = true,
 		skin = skin, shirt = skin, pants = dark(skin, 0.1), style = "brute", lean = 0.24, neck = 0.6, drop = 0.4,
 	})
 	add(design, "Head", v3(1.35, 1.05, 0.2), v3(0, 0.75, -0.8), blue)
@@ -577,7 +589,7 @@ function designs.Hellhound(skin)
 	add(design, "Jaw", v3(1, 0.35, 1.5), v3(0, -0.12, -0.6), dark(hide, 0.2))
 	add(design, "Jaw", v3(0.7, 0.12, 1.2), v3(0, 0.08, -0.6), lava, "box", nil, true)
 	for i = 0, 3 do -- grzywa z ognia
-		add(design, "Body", v3(0.5, 1.7 - i * 0.22, 0.9), v3(0, 1.9 - i * 0.1, -1.9 + i * 1.1), lava, "wedge", v3(-24, 180, 0), true)
+		add(design, "Body", v3(0.5, 1.7 - i * 0.22, 0.9), v3(0, 2.1 - i * 0.12, -1.7 + i * 1.1), lava, "wedge", v3(24, 0, 0), true)
 	end
 	for _, side in { -1, 1 } do
 		add(design, "Body", v3(0.1, 1.2, 0.3), v3(side * 1.16, 0.6, -0.9), lava, "box", v3(28, 0, 0), true)
@@ -591,8 +603,8 @@ function designs.Hellhound(skin)
 		add(design, "Leg" .. letter, v3(1, 0.5, 1.4), v3(side * 0.15, -2.65, -0.2), BLACK)
 	end
 	addJoint(design, "Tail", "Body", v3(0, 1, 2.4))
-	add(design, "Tail", v3(0.4, 0.4, 2.2), v3(0, 0.3, 1), hide, "box", v3(14, 0, 0))
-	add(design, "Tail", v3(0.9, 0.9, 1.5), v3(0, 0.75, 2.5), lava, "ball", nil, true)
+	add(design, "Tail", v3(0.4, 0.4, 2.2), v3(0, 0.3, 1), hide, "box", v3(-14, 0, 0))
+	add(design, "Tail", v3(0.9, 0.9, 1.5), v3(0, 0.65, 2.3), lava, "ball", nil, true)
 	return design
 end
 
@@ -613,9 +625,9 @@ function designs.Reaper(skin)
 	add(design, "Body", v3(2.8, 0.8, 1.7), v3(0, 2.4, 0.1), dark(skin, 0.15))
 	add(design, "Body", v3(2.2, 0.24, 1.3), v3(0, 0.5, 0), glow, "box", nil, true)
 	add(design, "ForeR", v3(0.26, 0.26, 8), v3(0, -1.6, -0.6), rgb(84, 62, 52)) -- kosa
-	add(design, "ForeR", v3(0.2, 2.2, 0.8), v3(0, -2.6, -4.4), STEEL, "box", v3(14, 0, 0))
-	add(design, "ForeR", v3(0.2, 2, 0.7), v3(0, -4.4, -3.8), STEEL, "wedge", v3(208, 0, 0))
-	add(design, "ForeR", v3(0.24, 2.6, 0.2), v3(0, -3, -4.7), glow, "box", v3(18, 0, 0), true)
+	add(design, "ForeR", v3(0.2, 2.6, 1), v3(0, -2.7, -4.3), STEEL)
+	add(design, "ForeR", v3(0.2, 1.7, 1), v3(0, -4.85, -4.3), STEEL, "wedge", v3(180, 0, 0))
+	add(design, "ForeR", v3(0.26, 2.7, 0.22), v3(0, -2.7, -3.85), glow, "box", nil, true)
 	return design
 end
 
@@ -623,7 +635,7 @@ function designs.LavaGolem(skin)
 	local head = v3(1.5, 1.1, 1.4)
 	local rock = rgb(66, 54, 58)
 	local design = human({
-		leg = 1.8, legW = 1.6, w = 4, h = 3.3, d = 2.7, head = head, arm = 4.1, armW = 1.5, elbows = true,
+		leg = 1.8, legW = 1.6, w = 4, h = 3.3, d = 2.7, head = head, arm = 3.5, armW = 1.5, elbows = true,
 		skin = rock, shirt = rock, pants = dark(rock, 0.15), style = "brute", lean = 0.2, neck = 0.9, drop = 0.5, sleeve = dark(rock, 0.1),
 	})
 	face(design, head, rgb(255, 225, 90), 0.36, 0.36, 0.6)
@@ -819,7 +831,7 @@ local function basePose(style: string, arms: number, lean: number, walk: number,
 		X.Head += -c * 0.12 * walk + breath * 0.04 * still
 		X.Jaw -= 0.15 + 0.12 * math.abs(s) * walk + (0.08 + breath * 0.06) * still
 		Y.Tail += math.sin(time * 5) * 0.35
-		X.Tail += 0.2
+		X.Tail -= 0.35
 		lift += math.abs(c) * 0.45 * scale * walk
 		return
 	end

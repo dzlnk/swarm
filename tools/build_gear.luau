@@ -14,6 +14,10 @@ type V3 = { number }
 
 local MAX_SWORD, MAX_ARMOR = 16, 24
 local GRIP = 1.3
+local MAX_LENGTH = 6
+-- Zakryta cała góra głowy: GearView chowa włosy i czapki.
+local FULL_HELMET: { [string]: boolean } =
+	{ riot = true, hazmat = true, titan = true, fur = true, wendigo = true, obsidian = true, dragon = true, reaper = true }
 
 -- R15 o standardowych rozmiarach: rozmiar i środek w pozycji stojącej (stopy na y = 0).
 local BODY: { [string]: { V3 } } = {
@@ -179,7 +183,7 @@ function Swords.butcher()
 	-- Tasak: ciemny płaz, jasna krawędź w -X, zęby na grzbiecie.
 	box({ 1.2, 2.7, 0.18 }, { -0.22, 2.25, 0 }, "#59616d", "DiamondPlate")
 	box({ 0.34, 2.9, 0.1 }, { -0.98, 2.2, 0 }, "#dfe5ec", "Metal")
-	tri({ 1.54, 0.5, 0.14 }, { 0.38, 3.6, 0 }, "#59616d", "Metal", { 0, 0, 0 }).Color = color("#6f7884")
+	tri({ -1.36, 0.55, 0.18 }, { 0.38, 3.59, 0 }, "#59616d", "DiamondPlate")
 	cyl(0.4, 0.24, { 0.02, 3.18, 0 }, "#16181c", "SmoothPlastic", { 0, 90, 0 })
 	for i = 0, 2 do
 		tri({ 0.3, 0.42, 0.16 }, { 0.38, 1.35 + i * 0.75, 0 }, "#363b44", "Metal")
@@ -219,13 +223,13 @@ function Swords.plague()
 	box({ 0.42, 0.26, 0.5 }, { -0.04, 3.45, 0 }, "#cfc6a6", "SmoothPlastic")
 	box({ 0.46, 0.16, 0.64 }, { 0, 3.86, 0 }, "#9dff3c", "Neon")
 	-- Zakrzywione ostrze.
-	box({ 1.15, 0.72, 0.14 }, { -0.75, 4.12, 0 }, "#3b4a38", "Metal", { 0, 0, 8 })
-	box({ 1.05, 0.58, 0.13 }, { -1.6, 3.86, 0 }, "#3b4a38", "Metal", { 0, 0, 30 })
-	tri({ -1.35, 0.5, 0.12 }, { -1.92, 3.36, 0 }, "#3b4a38", "Metal", { 0, 0, 54 })
+	box({ 1.3, 0.72, 0.14 }, { -0.82, 4.11, 0 }, "#46604f", "Metal", { 0, 0, 8 })
+	box({ 1.3, 0.62, 0.13 }, { -1.76, 3.66, 0 }, "#46604f", "Metal", { 0, 0, 30 })
+	tri({ -1.35, 0.62, 0.12 }, { -1.88, 3.29, 0 }, "#46604f", "Metal", { 0, 0, 54 })
 	box({ 1.1, 0.12, 0.17 }, { -0.7, 3.75, 0 }, "#9dff3c", "Neon", { 0, 0, 8 })
 	box({ 1, 0.12, 0.16 }, { -1.46, 3.58, 0 }, "#9dff3c", "Neon", { 0, 0, 30 })
 	box({ 1.25, 0.1, 0.15 }, { -2.2, 2.85, 0 }, "#9dff3c", "Neon", { 0, 0, 54 })
-	tri({ 0.75, 0.62, 0.14 }, { 0.3, 3.75, 0 }, "#3b4a38", "Metal", { 0, 0, 10 })
+	tri({ 0.75, 0.62, 0.14 }, { 0.3, 3.75, 0 }, "#46604f", "Metal", { 0, 0, 10 })
 end
 
 function Swords.frost()
@@ -239,10 +243,10 @@ function Swords.frost()
 	box({ 0.6, 2.2, 0.16 }, { 0, 2.1, 0 }, "#8fd6ff", "Ice")
 	peak({ 0.6, 1.2, 0.16 }, { 0, 3.2, 0 }, "#c9efff", "Ice")
 	box({ 0.16, 2.9, 0.16 }, { 0, 2.4, 0 }, "#4fd0ff", "Neon", { 0, 45, 0 })
-	tri({ 0.34, 0.8, 0.14 }, { 0.3, 1.5, 0 }, "#c9efff", "Ice", { 0, 0, -10 })
-	tri({ 0.3, 0.7, 0.14 }, { 0.3, 2.5, 0 }, "#e8f9ff", "Ice", { 0, 0, -10 })
-	tri({ -0.32, 0.75, 0.14 }, { -0.3, 1.95, 0 }, "#e8f9ff", "Ice", { 0, 0, 10 })
-	tri({ -0.26, 0.6, 0.14 }, { -0.3, 2.85, 0 }, "#c9efff", "Ice", { 0, 0, 10 })
+	tri({ 0.5, 1.05, 0.2 }, { 0.14, 1.3, 0 }, "#c9efff", "Ice", { 0, 0, -24 })
+	tri({ 0.44, 0.95, 0.2 }, { 0.14, 2.25, 0 }, "#e8f9ff", "Ice", { 0, 0, -24 })
+	tri({ -0.48, 1, 0.2 }, { -0.14, 1.75, 0 }, "#e8f9ff", "Ice", { 0, 0, 24 })
+	tri({ -0.4, 0.85, 0.2 }, { -0.14, 2.65, 0 }, "#c9efff", "Ice", { 0, 0, 24 })
 end
 
 function Swords.glacier()
@@ -258,10 +262,10 @@ function Swords.glacier()
 	tri({ -0.55, 1.05, 0.2 }, { 0, 3.3, 0 }, "#4fa9ea", "Ice")
 	box({ 0.36, 2.7, 0.36 }, { 0, 2.35, 0 }, "#d6f5ff", "Ice", { 0, 45, 0 })
 	box({ 0.1, 2.3, 0.6 }, { 0, 2.2, 0 }, "#36b6ff", "Neon")
-	tri({ 0.4, 1.1, 0.2 }, { 0.5, 1.7, 0 }, "#b5e8ff", "Ice", { 0, 0, -14 })
-	tri({ -0.42, 1.2, 0.2 }, { -0.5, 2.15, 0 }, "#b5e8ff", "Ice", { 0, 0, 14 })
+	tri({ 0.44, 1.3, 0.26 }, { 0.26, 1.6, 0 }, "#b5e8ff", "Ice", { 0, 0, -24 })
+	tri({ -0.44, 1.3, 0.26 }, { -0.26, 2.1, 0 }, "#b5e8ff", "Ice", { 0, 0, 24 })
 	box({ 0.34, 0.34, 0.64 }, { 0, 0.88, 0 }, "#36b6ff", "Neon", { 0, 0, 45 })
-	tri({ -0.3, 0.7, 0.18 }, { -0.5, 1.2, 0 }, "#d6f5ff", "Ice", { 0, 0, 14 })
+	tri({ -0.36, 0.95, 0.24 }, { -0.3, 1.15, 0 }, "#d6f5ff", "Ice", { 0, 0, 28 })
 end
 
 function Swords.yeti()
@@ -276,7 +280,7 @@ function Swords.yeti()
 	-- Kieł wygięty w stronę cięcia.
 	box({ 0.86, 1.1, 0.42 }, { 0.06, 1.75, 0 }, "#e9dcb8", "SmoothPlastic", { 0, 0, -8 })
 	box({ 0.72, 1.05, 0.36 }, { 0.12, 2.65, 0 }, "#efe4c6", "SmoothPlastic", { 0, 0, 4 })
-	box({ 0.56, 0.95, 0.3 }, { -0.02, 3.5, 0 }, "#f7efd8", "SmoothPlastic", { 0, 0, 18 })
+	box({ 0.56, 0.95, 0.3 }, { 0.02, 3.45, 0 }, "#f7efd8", "SmoothPlastic", { 0, 0, 18 })
 	tri({ -0.52, 1.15, 0.24 }, { 0.08, 3.98, 0 }, "#fffaf0", "SmoothPlastic", { 0, 0, 32 })
 	box({ 0.9, 0.16, 0.48 }, { 0.08, 2.2, 0 }, "#4fd0ff", "Neon", { 0, 0, -4 })
 	box({ 0.72, 0.12, 0.4 }, { 0.08, 3.08, 0 }, "#4fd0ff", "Neon", { 0, 0, 10 })
@@ -294,11 +298,11 @@ function Swords.aurora()
 	end)
 	box({ 0.4, 0.4, 0.44 }, { 0, 0.92, 0 }, "#58ffd0", "Neon", { 0, 0, 45 })
 	-- Zorza: cztery świecące pasma w srebrnej oprawie.
-	box({ 0.56, 0.85, 0.16 }, { 0, 1.62, 0 }, "#3dffb0", "Neon")
-	box({ 0.56, 0.85, 0.16 }, { 0, 2.47, 0 }, "#3fd8ff", "Neon")
-	box({ 0.56, 0.85, 0.16 }, { 0, 3.32, 0 }, "#8f7bff", "Neon")
-	peak({ 0.56, 1.15, 0.16 }, { 0, 3.745, 0 }, "#ff7ad9", "Neon")
-	box({ 0.2, 3, 0.2 }, { 0, 2.6, 0 }, "#f4f6ff", "SmoothPlastic", { 0, 45, 0 })
+	box({ 0.56, 0.85, 0.16 }, { 0, 1.62, 0 }, "#10f07c", "Neon")
+	box({ 0.56, 0.85, 0.16 }, { 0, 2.47, 0 }, "#1c9dff", "Neon")
+	box({ 0.56, 0.85, 0.16 }, { 0, 3.32, 0 }, "#7a35ff", "Neon")
+	peak({ 0.56, 1.15, 0.16 }, { 0, 3.745, 0 }, "#ff35b0", "Neon")
+	box({ 0.16, 2.9, 0.16 }, { 0, 2.55, 0 }, "#f4f6ff", "SmoothPlastic", { 0, 45, 0 })
 	twice(function()
 		box({ 0.1, 2.5, 0.22 }, { 0.33, 2.45, 0 }, "#f4f6ff", "SmoothPlastic")
 	end)
@@ -326,7 +330,7 @@ function Swords.demon()
 	grip("#1a1015", "Leather", 0.32)
 	peak({ 0.4, 0.6, 0.3 }, { 0, -0.65, 0 }, "#c8202f", "Metal", { 180, 0, 0 })
 	-- Oko w jelcu i skrzydła nietoperza.
-	box({ 0.74, 0.66, 0.46 }, { 0, 0.98, 0 }, "#2a141b", "Metal", { 0, 0, 45 })
+	box({ 0.64, 0.64, 0.46 }, { 0, 0.98, 0 }, "#2a141b", "Metal", { 0, 0, 45 })
 	ball(0.56, { 0, 0.98, 0 }, "#ffd02e", "Neon")
 	box({ 0.1, 0.42, 0.62 }, { 0, 0.98, 0 }, "#120609", "SmoothPlastic")
 	twice(function()
@@ -351,10 +355,10 @@ function Swords.hellfire()
 	-- Płomień: czerwony obrys, pomarańczowy środek, żółty rdzeń.
 	peak({ 1.05, 3.9, 0.12 }, { 0, 1.1, 0 }, "#ff3a12", "Neon")
 	peak({ 0.62, 3.1, 0.2 }, { 0, 1.1, 0 }, "#ff9a1f", "Neon")
-	tri({ 0.5, 1.15, 0.12 }, { 0.3, 1.45, 0 }, "#ff3a12", "Neon", { 0, 0, -16 })
-	tri({ -0.5, 1.2, 0.12 }, { -0.26, 2, 0 }, "#ff3a12", "Neon", { 0, 0, 16 })
-	tri({ 0.4, 1.05, 0.12 }, { 0.18, 2.75, 0 }, "#ff3a12", "Neon", { 0, 0, -14 })
-	tri({ -0.34, 0.95, 0.12 }, { -0.12, 3.35, 0 }, "#ff3a12", "Neon", { 0, 0, 14 })
+	tri({ 0.5, 1.15, 0.12 }, { 0.16, 1.25, 0 }, "#ff3a12", "Neon", { 0, 0, -20 })
+	tri({ -0.5, 1.2, 0.12 }, { -0.12, 1.7, 0 }, "#ff3a12", "Neon", { 0, 0, 20 })
+	tri({ 0.4, 1.05, 0.12 }, { 0.05, 2.4, 0 }, "#ff3a12", "Neon", { 0, 0, -18 })
+	tri({ -0.34, 0.95, 0.12 }, { -0.02, 3, 0 }, "#ff3a12", "Neon", { 0, 0, 16 })
 	box({ 0.16, 2.3, 0.16 }, { 0, 2.2, 0 }, "#2a1210", "Metal", { 0, 45, 0 })
 end
 
@@ -372,7 +376,7 @@ function Swords.apocalypse()
 	twice(function()
 		box({ 0.42, 2.6, 0.24 }, { 0.34, 2.6, 0 }, "#1d1826", "Metal")
 		tri({ 0.42, 1.35, 0.24 }, { 0.13, 3.9, 0 }, "#1d1826", "Metal")
-		box({ 0.1, 2.7, 0.28 }, { 0.57, 2.55, 0 }, "#f2b632", "Metal")
+		tri({ 0.4, -2.7, 0.28 }, { 0.5, 3.95, 0 }, "#f2b632", "Metal")
 	end)
 	peak({ 0.3, 0.75, 0.12 }, { 0, 4.72, 0 }, "#ffd9e0", "Neon")
 end
@@ -485,7 +489,7 @@ function Armors.mutant()
 	ball(0.46, { 0.62, 0.3, -0.52 }, glow, "Neon")
 	ball(0.3, { 0.2, 0.42, -0.66 }, glow, "Neon")
 	on = "LeftUpperArm"
-	box({ 1.14, 0.7, 1.14 }, { -0.04, 0.26, 0 }, dark, "Slate", { 0, 0, 6 })
+	box({ 1.18, 0.72, 1.14 }, { -0.04, 0.36, 0 }, dark, "Slate", { 0, 0, 6 })
 	ball(0.3, { -0.5, 0.36, -0.42 }, glow, "Neon")
 	both("LowerArm", function()
 		box({ 1.14, 0.72, 1.14 }, { 0.03, 0, 0 }, flesh, "Slate")
@@ -521,7 +525,7 @@ function Armors.hazmat()
 		box({ 1.2, 0.12, 1.2 }, { 0.02, 0.2, 0 }, glow, "Neon")
 	end)
 	both("LowerLeg", function()
-		box({ 1.1, 0.86, 1.12 }, { 0.02, -0.1, 0 }, dark, "Rubber")
+		box({ 1.02, 0.86, 1.12 }, { 0.07, -0.1, 0 }, dark, "Rubber")
 	end)
 	on = "Head"
 	box({ 1.4, 0.26, 1.4 }, { 0, 0.62, 0 }, main, "SmoothPlastic")
@@ -556,7 +560,7 @@ function Armors.titan()
 		box({ 1.24, 0.72, 1.24 }, { 0.05, -0.08, 0 }, main, "Metal")
 	end)
 	both("LowerLeg", function()
-		box({ 1.14, 0.9, 1.2 }, { 0.04, -0.12, 0 }, main, "Metal")
+		box({ 1.02, 0.9, 1.2 }, { 0.07, -0.12, 0 }, main, "Metal")
 		box({ 0.7, 0.34, 0.2 }, { 0.02, 0.42, -0.58 }, gold, "Metal", { 0, 0, 0 })
 	end)
 	on = "Head"
@@ -582,14 +586,14 @@ function Armors.fur()
 	on = "LowerTorso"
 	box({ 2.16, 0.4, 1.16 }, { 0, 0, 0 }, fur, "Fabric")
 	both("UpperArm", function()
-		box({ 1.36, 0.52, 1.34 }, { 0.1, 0.42, 0 }, fur, "Fabric", { 0, 0, -14 })
+		box({ 1.36, 0.56, 1.34 }, { 0.1, 0.46, 0 }, fur, "Fabric", { 0, 0, -14 })
 		box({ 1.24, 0.3, 1.24 }, { 0.06, 0.08, 0 }, light, "Fabric", { 0, 0, -8 })
 	end)
 	both("LowerArm", function()
 		box({ 1.16, 0.6, 1.16 }, { 0.02, -0.02, 0 }, light, "Fabric")
 	end)
 	both("LowerLeg", function()
-		box({ 1.16, 0.7, 1.16 }, { 0.02, 0.02, 0 }, fur, "Fabric")
+		box({ 1.02, 0.7, 1.16 }, { 0.07, 0.02, 0 }, fur, "Fabric")
 	end)
 	-- Kaptur z wilczej głowy.
 	on = "Head"
@@ -615,7 +619,7 @@ function Armors.crystal()
 	on = "LowerTorso"
 	box({ 2.14, 0.3, 1.16 }, { 0, 0.05, 0 }, light, "Glacier")
 	both("UpperArm", function()
-		box({ 1.24, 0.5, 1.24 }, { 0.08, 0.38, 0 }, main, "Glacier", { 0, 0, -12 })
+		box({ 1.24, 0.56, 1.24 }, { 0.08, 0.43, 0 }, main, "Glacier", { 0, 0, -12 })
 		tri({ -0.5, 1.15, 0.5 }, { 0.62, 0.42, 0 }, light, "Glacier", { 0, 0, -20 })
 		tri({ -0.4, 0.8, 0.4 }, { 0.74, 0.12, -0.32 }, glow, "Neon", { 0, 0, -44 })
 	end)
@@ -623,7 +627,7 @@ function Armors.crystal()
 		box({ 1.12, 0.7, 1.12 }, { 0.03, -0.06, 0 }, main, "Glacier")
 	end)
 	both("LowerLeg", function()
-		box({ 1.1, 0.8, 1.14 }, { 0.03, -0.1, 0 }, main, "Glacier")
+		box({ 1.02, 0.8, 1.14 }, { 0.07, -0.1, 0 }, main, "Glacier")
 	end)
 	on = "Head"
 	box({ 1.32, 0.2, 1.32 }, { 0, 0.46, 0 }, dark, "Metal")
@@ -648,7 +652,7 @@ function Armors.wendigo()
 		tri({ -0.95, -0.85, 0.14 }, { 0.95, -0.7, 0.76 }, hide, "Fabric", { -8, 0, 0 })
 	end)
 	both("UpperArm", function()
-		box({ 1.36, 0.56, 1.34 }, { 0.1, 0.42, 0 }, hide, "Fabric", { 0, 0, -14 })
+		box({ 1.36, 0.58, 1.34 }, { 0.1, 0.46, 0 }, hide, "Fabric", { 0, 0, -14 })
 		tri({ -0.36, 0.8, 0.32 }, { 0.6, 0.5, 0 }, bone, "SmoothPlastic", { 0, 0, -30 })
 	end)
 	both("LowerArm", function()
@@ -657,6 +661,7 @@ function Armors.wendigo()
 	-- Czaszka jelenia nad czołem, poroże w górę.
 	on = "Head"
 	box({ 1.36, 0.42, 1.36 }, { 0, 0.62, 0.02 }, bone, "SmoothPlastic")
+	box({ 1.34, 1, 0.2 }, { 0, -0.05, 0.6 }, hide, "Fabric")
 	box({ 0.66, 0.3, 0.56 }, { 0, 0.58, -0.86 }, bone, "SmoothPlastic", { 12, 0, 0 })
 	twice(function()
 		box({ 0.26, 0.18, 0.1 }, { 0.42, 0.62, -0.68 }, glow, "Neon", { 0, 0, 16 })
@@ -676,18 +681,19 @@ function Armors.ice()
 	box({ 2.3, 0.36, 1.5 }, { 0, 0.72, 0.02 }, white, "Fabric")
 	-- Królewski płaszcz z białym obszyciem.
 	box({ 2, 2.5, 0.1 }, { 0, -0.66, 0.84 }, main, "Fabric", { -9, 0, 0 })
+	box({ 0.8, 0.8, 0.08 }, { 0, -0.35, 0.82 }, ice, "Ice", { -9, 0, 45 })
 	box({ 2.1, 0.3, 0.16 }, { 0, -1.86, 1.03 }, white, "Fabric", { -9, 0, 0 })
 	on = "LowerTorso"
 	box({ 2.16, 0.32, 1.18 }, { 0, 0.04, 0 }, white, "Metal")
 	both("UpperArm", function()
-		box({ 1.3, 0.5, 1.3 }, { 0.1, 0.36, 0 }, ice, "Ice", { 0, 0, -12 })
+		box({ 1.3, 0.56, 1.3 }, { 0.1, 0.44, 0 }, ice, "Ice", { 0, 0, -12 })
 		tri({ -0.5, 1.2, 0.5 }, { 0.72, 0.46, 0 }, white, "Ice", { 0, 0, -24 })
 	end)
 	both("LowerArm", function()
 		box({ 1.14, 0.7, 1.14 }, { 0.03, -0.06, 0 }, ice, "Ice")
 	end)
 	both("LowerLeg", function()
-		box({ 1.12, 0.84, 1.16 }, { 0.03, -0.1, 0 }, ice, "Ice")
+		box({ 1.02, 0.84, 1.16 }, { 0.07, -0.1, 0 }, ice, "Ice")
 	end)
 	-- Korona z sopli.
 	on = "Head"
@@ -720,10 +726,11 @@ function Armors.obsidian()
 		box({ 1.14, 0.7, 1.14 }, { 0.03, -0.06, 0 }, main, "Basalt")
 	end)
 	both("LowerLeg", function()
-		box({ 1.12, 0.84, 1.16 }, { 0.03, -0.1, 0 }, main, "Basalt")
+		box({ 1.02, 0.84, 1.16 }, { 0.07, -0.1, 0 }, main, "Basalt")
 	end)
 	on = "Head"
 	box({ 1.36, 0.36, 1.36 }, { 0, 0.58, 0 }, main, "Basalt")
+	box({ 1.32, 0.95, 0.2 }, { 0, -0.06, 0.6 }, dark, "Basalt")
 	box({ 1.38, 0.08, 1.38 }, { 0, 0.4, 0 }, glow, "Neon")
 	twice(function()
 		tri({ -0.42, 0.8, 0.36 }, { 0.68, 0.7, -0.2 }, dark, "Basalt", { 0, 0, -12 })
@@ -739,8 +746,8 @@ function Armors.dragon()
 	end
 	-- Złożone skrzydła, płasko na plecach.
 	twice(function()
-		tri({ 1.2, -1.9, 0.08 }, { 0.12, 0.72, 0.7 }, dark, "Fabric", { -5, 0, 14 })
-		box({ 0.16, 1.5, 0.16 }, { 0.75, 0.75, 0.72 }, gold, "Metal", { 0, 0, -58 })
+		tri({ -1.25, -2.3, 0.08 }, { 1.42, 1.02, 0.74 }, "#8e1c20", "Fabric", { -5, 0, 6 })
+		box({ 0.18, 1.5, 0.18 }, { 0.78, 0.86, 0.72 }, gold, "Metal", { 0, 0, -72 })
 	end)
 	on = "LowerTorso"
 	box({ 2.16, 0.34, 1.18 }, { 0, 0.04, 0 }, gold, "Metal")
@@ -752,11 +759,12 @@ function Armors.dragon()
 		box({ 1.16, 0.72, 1.16 }, { 0.03, -0.06, 0 }, main, "Slate")
 	end)
 	both("LowerLeg", function()
-		box({ 1.12, 0.84, 1.16 }, { 0.03, -0.1, 0 }, main, "Slate")
+		box({ 1.02, 0.84, 1.16 }, { 0.07, -0.1, 0 }, main, "Slate")
 	end)
 	-- Smoczy łeb: pysk nad czołem, rogi do tyłu.
 	on = "Head"
 	box({ 1.38, 0.46, 1.4 }, { 0, 0.62, 0.02 }, main, "Slate")
+	box({ 1.34, 1, 0.2 }, { 0, -0.05, 0.6 }, dark, "Slate")
 	tri({ 0.8, 0.44, 0.9 }, { 0, 0.44, -0.66 }, main, "Slate", { 0, 90, 0 })
 	twice(function()
 		box({ 0.3, 0.16, 0.12 }, { 0.44, 0.74, -0.7 }, glow, "Neon", { 0, 0, 20 })
@@ -780,9 +788,12 @@ function Armors.reaper()
 	twice(function()
 		tri({ -0.62, -0.95, 0.1 }, { 1.05, -1.5, 0.94 }, main, "Fabric", { -8, 0, 0 })
 	end)
+	twice(function()
+		tri({ 0.42, -1.1, 0.1 }, { 0.14, 0.05, 0.78 }, glow, "Neon", { -8, 0, 12 })
+	end)
 	peak({ 0.9, 0.7, 0.1 }, { 0, -1.5, 0.94 }, main, "Fabric", { 172, 0, 0 })
 	both("UpperArm", function()
-		box({ 1.3, 0.5, 1.3 }, { 0.1, 0.4, 0 }, bone, "SmoothPlastic", { 0, 0, -14 })
+		box({ 1.3, 0.56, 1.3 }, { 0.1, 0.46, 0 }, bone, "SmoothPlastic", { 0, 0, -14 })
 		tri({ -0.4, 0.85, 0.36 }, { 0.7, 0.52, 0 }, bone, "SmoothPlastic", { 0, 0, -34 })
 	end)
 	both("LowerArm", function()
@@ -806,6 +817,7 @@ function Armors.overlord()
 	end)
 	ball(0.6, { 0, 0.24, -0.66 }, glow, "Neon")
 	box({ 2, 2.6, 0.1 }, { 0, -0.7, 0.86 }, cape, "Fabric", { -9, 0, 0 })
+	box({ 0.85, 0.85, 0.08 }, { 0, -0.35, 0.84 }, gold, "Metal", { -9, 0, 45 })
 	box({ 2.1, 0.2, 0.16 }, { 0, -1.98, 1.07 }, gold, "Metal", { -9, 0, 0 })
 	on = "LowerTorso"
 	box({ 2.2, 0.36, 1.22 }, { 0, 0.04, 0 }, gold, "Metal")
@@ -818,16 +830,32 @@ function Armors.overlord()
 		box({ 1.2, 0.76, 1.2 }, { 0.04, -0.08, 0 }, main, "Metal")
 	end)
 	both("LowerLeg", function()
-		box({ 1.16, 0.9, 1.2 }, { 0.04, -0.12, 0 }, main, "Metal")
+		box({ 1.02, 0.9, 1.2 }, { 0.07, -0.12, 0 }, main, "Metal")
 	end)
 	-- Rogata korona.
 	on = "Head"
 	box({ 1.4, 0.34, 1.4 }, { 0, 0.52, 0 }, gold, "Metal")
-	peak({ 0.44, 0.8, 0.2 }, { 0, 0.6, -0.64 }, glow, "Neon", { 6, 0, 0 })
+	box({ 0.5, 0.5, 0.2 }, { 0, 0.66, -0.68 }, glow, "Neon", { 0, 0, 45 })
 	twice(function()
 		box({ 0.56, 0.34, 0.36 }, { 0.84, 0.62, 0 }, main, "Metal", { 0, 0, 24 })
 		tri({ -0.36, 1.15, 0.32 }, { 1.2, 0.68, 0 }, main, "Metal", { 0, 0, 8 })
 	end)
+end
+
+-- Za długi miecz maleje równomiernie wokół chwytu.
+local function fitSword()
+	local low, high = 0, 0
+	for _, part in model:GetChildren() do
+		local c, s = part.CFrame, part.Size
+		local half = (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y + math.abs(c.LookVector.Y) * s.Z) / 2
+		low, high = math.min(low, c.Y - half), math.max(high, c.Y + half)
+	end
+	local scale = math.min(1, MAX_LENGTH / (high - low))
+	for _, part in model:GetChildren() do
+		local c = part.CFrame
+		part.Size *= scale
+		part.CFrame = CFrame.new(c.Position * scale) * (CFrame.new(-c.Position) * c)
+	end
 end
 
 local gear = Instance.new("Folder")
@@ -844,20 +872,12 @@ local function build(folderName: string, list: { any }, builders: { [string]: ()
 		local count = #model:GetChildren()
 		assert(count <= limit, `{item.id}: {count} części, limit {limit}`)
 		if item.kind == "sword" then
-			-- Punkty smugi cięcia.
-			local top = 0
-			for _, part in model:GetChildren() do
-				local c, s = part.CFrame, part.Size
-				top = math.max(top, c.Y + (math.abs(c.RightVector.Y) * s.X + math.abs(c.UpVector.Y) * s.Y + math.abs(c.LookVector.Y) * s.Z) / 2)
-			end
-			for name, y in { BladeBase = 1.2, BladeTip = top } do
-				local point = Instance.new("Attachment")
-				point.Name = name
-				point.CFrame = CFrame.new(0, y, 0)
-				point.Parent = model.PrimaryPart
-			end
+			fitSword()
 		else
 			on = nil
+			if FULL_HELMET[item.id] then
+				model:SetAttribute("HideHair", true)
+			end
 			for name, info in BODY do
 				local at = info[2]
 				local part = finish(Instance.new("Part"), "Body_" .. name, info[1], CFrame.new(at[1], at[2], at[3]), "#a3a2a5", "SmoothPlastic", 1)

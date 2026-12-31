@@ -123,7 +123,7 @@ local function keyOf(name: string, argument: any): string
 	if type(argument) ~= "table" then
 		return `{name}:{argument}`
 	end
-	local parts = {}
+	local parts: { string } = {}
 	for key, value in argument do
 		table.insert(parts, `{key}={value}`)
 	end

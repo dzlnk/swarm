@@ -598,7 +598,9 @@ local function onProfiles()
 		unlocked = now
 		if isNew then
 			-- Po fanfarze za ukończoną falę.
-			task.delay(UNLOCK_DELAY, Audio.play, "unlock")
+			task.delay(UNLOCK_DELAY, function()
+				Audio.play("unlock")
+			end)
 		end
 	end)
 end

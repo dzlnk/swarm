@@ -5,7 +5,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared:WaitForChild("Items"))
@@ -68,18 +67,6 @@ local ELEMENTS: { [string]: { { number } } } = {
 }
 local FIERY = { lava = true, hellfire = true, apocalypse = true, demon = true, dragon = true, overlord = true }
 
--- Zwykłe rozmiary części R15, do których robione są zbroje.
-local STANDARD: { [string]: Vector3 } = {
-	Head = Vector3.new(1.2, 1.2, 1.2),
-	UpperTorso = Vector3.new(2, 1.6, 1),
-	LowerTorso = Vector3.new(2, 0.4, 1),
-	UpperArm = Vector3.new(1, 1.17, 1),
-	LowerArm = Vector3.new(1, 1.05, 1),
-	Hand = Vector3.new(1, 0.3, 1),
-	UpperLeg = Vector3.new(1, 1.22, 1),
-	LowerLeg = Vector3.new(1, 1.19, 1),
-	Foot = Vector3.new(1, 0.3, 1),
-}
 -- R6: który kawałek długiej części odpowiada części R15 (środek i wysokość jako ułamki).
 local R6: { [string]: { limb: string, middle: number, height: number } } = {
 	Head = { limb = "Head", middle = 0, height = 1 },
@@ -117,6 +104,7 @@ type View = {
 	r6: boolean,
 	grip: Weld?,
 	gripAt: Vector3,
+	flip: CFrame, -- kosa ma ostrze po drugiej stronie niż tasak
 	trail: Trail?,
 	sparks: ParticleEmitter?,
 	arcs: { Arc },
@@ -182,7 +170,8 @@ function GearView.slashPose(index: number, progress: number): (CFrame, number, n
 	return arm, elbow, blade, twist, math.rad(-4 - 9 * middle)
 end
 
-local CARRY_ARM = armRotation(Vector3.new(0.2, -0.96, -0.12), Vector3.new(0, 0, 1))
+-- Miecz odchylony na zewnątrz: zza pleców musi być go widać.
+local CARRY_ARM = armRotation(Vector3.new(0.3, -0.94, -0.1), Vector3.new(-0.68, 0, 0.73))
 local CARRY_ELBOW = CFrame.Angles(math.rad(28), 0, 0)
 
 -- Ustawienie rękojeści w dłoni: ostrze (+Y modelu) od przodu dłoni ku przedłużeniu ręki.
@@ -268,7 +257,7 @@ local function pose(view: View, dt: number)
 		end
 		if angle ~= view.blade then
 			view.blade = angle
-			view.grip.C0 = CFrame.new(view.gripAt) * GearView.gripRotation(angle)
+			view.grip.C0 = CFrame.new(view.gripAt) * GearView.gripRotation(angle) * view.flip
 		end
 	end
 
@@ -528,7 +517,9 @@ local function buildSword(view: View, id: string, hand: BasePart, size: number)
 	grip.Name = "SwordHandle"
 	grip.Size *= size
 	scaleChildren(grip, Vector3.one * size)
-	local tip = 1
+	local tip: number = 1
+	local left: number = 0
+	local right: number = 0
 	for _, item in source:GetDescendants() do
 		if not item:IsA("BasePart") then
 			continue
@@ -539,6 +530,9 @@ local function buildSword(view: View, id: string, hand: BasePart, size: number)
 			tip,
 			offset.Y + math.abs(offset.XVector.Y) * half.X + math.abs(offset.YVector.Y) * half.Y + math.abs(offset.ZVector.Y) * half.Z
 		)
+		local wide = math.abs(offset.XVector.X) * half.X + math.abs(offset.YVector.X) * half.Y + math.abs(offset.ZVector.X) * half.Z
+		left = math.max(left, wide - offset.X)
+		right = math.max(right, wide + offset.X)
 		if item ~= handle then
 			local part = clonePart(item)
 			part.Size *= size
@@ -547,8 +541,10 @@ local function buildSword(view: View, id: string, hand: BasePart, size: number)
 		end
 	end
 	tip *= size
+	-- Dłuższa strona ostrza ma prowadzić cięcie.
+	view.flip = if left - right > 0.4 then CFrame.Angles(0, math.pi, 0) else CFrame.identity
 	view.blade = CARRY_BLADE
-	view.grip = weld(hand, grip, CFrame.new(view.gripAt) * GearView.gripRotation(CARRY_BLADE), view.model)
+	view.grip = weld(hand, grip, CFrame.new(view.gripAt) * GearView.gripRotation(CARRY_BLADE) * view.flip, view.model)
 
 	local tier = view.tier
 	local bright, color = colorsOf(id)
@@ -828,6 +824,7 @@ local function refresh(player: Player)
 		r6 = hand.Name == "Right Arm",
 		grip = nil,
 		gripAt = Vector3.zero,
+		flip = CFrame.identity,
 		trail = nil,
 		sparks = nil,
 		arcs = {},
