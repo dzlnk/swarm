@@ -42,10 +42,10 @@ local Config = {
 
 	EnemyAttackSeconds = 1,
 	EnemyHpPerMinute = 0.6,
-	EnemyDamagePerMinute = 0.15,
+	EnemyDamagePerMinute = 0.3,
 	StartEnemies = 8, -- tylu zombie pojawia się od razu (najwyżej 10)
-	SpawnPerSecond = 0.7,
-	SpawnPerMinute = 0.37,
+	SpawnPerSecond = 0.9,
+	SpawnPerMinute = 0.45,
 	ExtraPlayerSpawn = 1.5,
 	ExtraPlayerEnemyHp = 0.6,
 	ExtraPlayerBossHp = 1,
@@ -59,10 +59,10 @@ local Config = {
 
 	-- from = od której sekundy się pojawia, weight = jak często
 	Enemies = {
-		Walker = { id = 1, hp = 18, speed = 9, damage = 8, radius = 1.6, xp = 1, from = 0, weight = 10, scale = 1, color = { 92, 145, 78 } },
-		Runner = { id = 2, hp = 14, speed = 15, damage = 6, radius = 1.3, xp = 1, from = 75, weight = 5, scale = 0.8, color = { 196, 142, 60 } },
-		Tank = { id = 3, hp = 90, speed = 6.5, damage = 14, radius = 2.6, xp = 5, from = 150, weight = 2, scale = 1.6, color = { 92, 84, 140 } },
-		Boss = { id = 4, hp = 360, speed = 7.5, damage = 15, radius = 5, xp = 40, from = 0, weight = 0, scale = 3.2, color = { 165, 52, 52 } },
+		Walker = { id = 1, hp = 18, speed = 9, damage = 5, radius = 1.6, xp = 1, from = 0, weight = 10, scale = 1, color = { 92, 145, 78 } },
+		Runner = { id = 2, hp = 14, speed = 15, damage = 4, radius = 1.3, xp = 1, from = 30, weight = 5, scale = 0.8, color = { 196, 142, 60 } },
+		Tank = { id = 3, hp = 90, speed = 6.5, damage = 9, radius = 2.6, xp = 5, from = 90, weight = 2, scale = 1.6, color = { 92, 84, 140 } },
+		Boss = { id = 4, hp = 360, speed = 7.5, damage = 11, radius = 5, xp = 40, from = 0, weight = 0, scale = 3.2, color = { 165, 52, 52 } },
 	} :: { [string]: EnemyType },
 }
 

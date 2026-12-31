@@ -29,6 +29,8 @@ Config.ExtraPlayerSpawn = 0.6
 Config.ExtraPlayerEnemyHp = 0
 Config.ExtraPlayerBossHp = 0.7
 Config.Enemies.Walker.hp = 20
+Config.Enemies.Walker.damage = 8
+Config.Enemies.Runner.damage = 6
 Config.Enemies.Boss.hp = 900
 function Config.xpForLevel(level: number): number
 	return 5 + (level - 1) * 5
