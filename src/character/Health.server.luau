@@ -1,0 +1,2 @@
+-- Pusty skrypt o nazwie "Health" zastępuje domyślne leczenie Robloxa.
+-- Zdrowiem gracza zarządza src/shared/Sim.luau.

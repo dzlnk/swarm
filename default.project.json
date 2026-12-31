@@ -1,0 +1,39 @@
+{
+  "name": "swarm",
+  "tree": {
+    "$className": "DataModel",
+    "Players": { "$properties": { "CharacterAutoLoads": false } },
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false },
+      "Map": { "$path": { "optional": "assets/Map.rbxmx" } },
+      "Lobby": { "$path": { "optional": "assets/Lobby.rbxmx" } }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.35, 0.37, 0.45],
+        "OutdoorAmbient": [0.4, 0.42, 0.5],
+        "Brightness": 2,
+        "ClockTime": 17.2,
+        "GlobalShadows": true
+      }
+    },
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "EnemyModels": { "$className": "Folder", "$ignoreUnknownInstances": true },
+      "State": { "$className": "Folder" },
+      "Remotes": {
+        "$className": "Folder",
+        "Enemies": { "$className": "UnreliableRemoteEvent" },
+        "Fx": { "$className": "RemoteEvent" },
+        "Offer": { "$className": "RemoteEvent" },
+        "Choose": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$properties": { "EnableMouseLockOption": false },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } },
+      "StarterCharacterScripts": { "$path": "src/character" }
+    }
+  }
+}
