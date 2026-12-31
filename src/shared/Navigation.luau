@@ -38,7 +38,7 @@ local CELL = 4
 local HALF = Config.ArenaHalfSize
 local LIMIT = HALF - 2 -- dalej Sim i tak nie wpuszcza wrogów
 local N = math.ceil(2 * HALF / CELL)
-local RADII = { 1, 1.6, 2.6, 5 }
+local RADII = { 1, 1.6, 2.7, 5 }
 local EPS = 0.01
 local COST_SCALE = 4
 local REFRESH = 0.25
@@ -53,7 +53,21 @@ local function indexOf(x: number, z: number): number
 	return cellOf(z) * N + cellOf(x) + 1
 end
 
-function Navigation.new(obstacles: { Obstacle })
+-- Siatka nie zmienia się między rundami, a jej budowa trwa: ta sama tabela
+-- przeszkód daje tę samą siatkę, tylko ze świeżymi polami odległości.
+local built: { [{ Obstacle }]: any } = setmetatable({}, { __mode = "k" }) :: any
+
+function Navigation.new(obstacles: { Obstacle }): Navigation
+	local known: Navigation? = built[obstacles]
+	if known then
+		local classes: { [number]: Class } = {}
+		for class, grid in known.classes do
+			local fresh = table.clone(grid)
+			fresh.field = nil
+			classes[class] = fresh
+		end
+		return setmetatable({ near = known.near, classes = classes, lastRefresh = -1 }, Navigation) :: any
+	end
 	local near: { { Obstacle } } = table.create(N * N)
 	for i = 1, N * N do
 		near[i] = {}
@@ -77,7 +91,8 @@ function Navigation.new(obstacles: { Obstacle })
 	for class = 1, #RADII do
 		self.classes[class] = Navigation.buildClass(self :: any, class)
 	end
-	return self
+	built[obstacles] = self
+	return self :: any
 end
 
 export type Navigation = typeof(setmetatable(
