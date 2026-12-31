@@ -393,6 +393,15 @@ function Rewards.start(ctx: any)
 	-- Wyniki --------------------------------------------------------------------------------
 
 	local results: any = nil -- { layer, layout, close }
+	-- Zamknięcie wyników przed czasem od razu wraca do lobby.
+	local function leaveResults()
+		if results then
+			results.close()
+		end
+		if phase == "Results" then
+			task.spawn(ctx.data.action, "exit")
+		end
+	end
 
 	local function openResults(data: Results)
 		if results then
@@ -606,7 +615,7 @@ function Rewards.start(ctx: any)
 			})
 			Kit.button(panel, {
 				name = "Lobby", text = "Lobby", icon = "portal", color = Kit.Color.blue, size = UDim2.fromOffset(wide, buttonHeight),
-				position = UDim2.fromOffset(pad + wide + gap, height - pad - buttonHeight), onClick = handle.close,
+				position = UDim2.fromOffset(pad + wide + gap, height - pad - buttonHeight), onClick = leaveResults,
 			})
 			if not loot then
 				gamepad(play.root)
@@ -641,7 +650,7 @@ function Rewards.start(ctx: any)
 			if loot then
 				loot.close()
 			elseif results then
-				results.close()
+				leaveResults()
 			end
 		end
 	end)
