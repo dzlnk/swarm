@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const sheets = {};
 for (const f of fs.readdirSync(repo + '/assets/gui/sheets')) sheets[f.replace('.png', '')] = 'data:image/png;base64,' + fs.readFileSync(repo + '/assets/gui/sheets/' + f).toString('base64');
 const f64 = p => fs.readFileSync(p).toString('base64');
-const fonts = ['/tmp/fonts/Fredoka%5Bwdth,wght%5D.ttf', '/tmp/fonts/Montserrat%5Bwght%5D.ttf'];
+const fonts = ['' + (process.env.GUI_FONTS || '/tmp/fonts') + '/Fredoka%5Bwdth,wght%5D.ttf', '' + (process.env.GUI_FONTS || '/tmp/fonts') + '/Montserrat%5Bwght%5D.ttf'];
 
 function page(scene, sheets) {
   const W = scene.width, H = scene.height, stage = document.getElementById('stage');
