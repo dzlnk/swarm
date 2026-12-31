@@ -74,6 +74,7 @@ type Run = {
 	sim: any,
 	gems: GemView.GemView,
 	failures: number,
+	barred: { [number]: number }, -- kto wyszedł z trwającej rundy i do kiedy nie wróci
 }
 type Entry = {
 	player: Player,
@@ -298,9 +299,9 @@ local function placeInArena(entry: Entry, run: Run)
 	end)
 end
 
-local function isBlocked(run: Run, x: number, z: number): boolean
+local function isBlocked(run: Run, x: number, z: number, margin: number): boolean
 	for _, rect in World.getObstacles(run.arena.id) do
-		if x > rect.minX - 2 and x < rect.maxX + 2 and z > rect.minZ - 2 and z < rect.maxZ + 2 then
+		if x > rect.minX - margin and x < rect.maxX + margin and z > rect.minZ - margin and z < rect.maxZ + margin then
 			return true
 		end
 	end
@@ -316,7 +317,7 @@ local function besideTeammate(entry: Entry, run: Run): CFrame
 				local angle = start + i * math.pi / 4
 				local x = math.clamp(mate.x + math.cos(angle) * 5, -limit, limit)
 				local z = math.clamp(mate.z + math.sin(angle) * 5, -limit, limit)
-				if not isBlocked(run, x, z) then
+				if not isBlocked(run, x, z, 2) then
 					return CFrame.new(run.origin + Vector3.new(x, REVIVE_Y, z))
 				end
 			end
@@ -469,6 +470,7 @@ local function newRun(arena: Config.Arena): Run
 		}),
 		gems = GemView.new(origin),
 		failures = 0,
+		barred = {},
 	}
 end
 
@@ -587,6 +589,14 @@ local function finishRun(run: Run)
 	end
 end
 
+-- Bez tego martwy gracz wracałby od razu z pełnym życiem: Exit i znowu Play.
+local function removeFromSim(run: Run, userId: number)
+	if run.sim.players[userId] then
+		run.barred[userId] = clock + Config.Player.respawnSeconds
+		run.sim:removePlayer(userId)
+	end
+end
+
 local function leaveRun(entry: Entry, run: Run)
 	local simPlayer: SimPlayer? = run.sim.players[entry.player.UserId]
 	if not simPlayer then
@@ -596,7 +606,7 @@ local function leaveRun(entry: Entry, run: Run)
 	end
 	countKills(entry, simPlayer)
 	showResults(entry, run)
-	run.sim:removePlayer(entry.player.UserId)
+	removeFromSim(run, entry.player.UserId)
 	closeIfEmpty(run)
 end
 
@@ -628,7 +638,13 @@ local function feedPlayer(entry: Entry, run: Run, simPlayer: SimPlayer)
 	local reach = math.max(math.abs(position.X), math.abs(position.Z))
 	-- Tuż po przeniesieniu klient może jeszcze przysłać stare miejsce (lobby).
 	-- Porównanie jest fałszywe także dla NaN.
-	if reach <= half + ARENA_MARGIN and position.X == position.X and position.Z == position.Z then
+	-- W środku budynku może być tylko ktoś, kto przeszedł przez ścianę.
+	if
+		reach <= half + ARENA_MARGIN
+		and position.X == position.X
+		and position.Z == position.Z
+		and not isBlocked(run, position.X, position.Z, -1)
+	then
 		entry.outsideFor = 0
 		local dx = math.clamp(position.X, -half, half) - simPlayer.x
 		local dz = math.clamp(position.Z, -half, half) - simPlayer.z
@@ -785,6 +801,11 @@ local function canPlay(player: Player, arenaId: string): (Config.Arena?, string)
 			end
 		end
 		return nil, `{arena.name} is locked`
+	end
+	local run = runs[arenaId]
+	local wait = if run then (run.barred[player.UserId] or 0) - clock else 0
+	if wait > 0 then
+		return nil, `This fight is still going. You can rejoin in {math.ceil(wait)}s`
 	end
 	return arena, ""
 end
@@ -1026,7 +1047,7 @@ function Rounds.leave(player: Player)
 	local run = entry.run
 	if run and isInRun(entry, run) then
 		countKills(entry, run.sim.players[player.UserId])
-		run.sim:removePlayer(player.UserId)
+		removeFromSim(run, player.UserId)
 	end
 	entries[player] = nil
 	dropCharacter(entry)

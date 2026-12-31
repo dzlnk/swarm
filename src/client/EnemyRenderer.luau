@@ -98,6 +98,7 @@ local lastSequence = -1
 local queue: { Queued } = {}
 local fromTime, toTime, latestTime, playTime = 0, 0, 0, 0
 local clockOffset = 0
+local clock = 0 -- czas gry: stoi, gdy serwer czeka na wybór ulepszenia
 local frame = 0
 
 local moveParts: { BasePart } = {}
@@ -229,7 +230,7 @@ end
 
 local function playClip(visual: Visual, clip: string, lead: number?)
 	visual.clip = clip
-	visual.clipUntil = os.clock() + (lead or LEAD[clip] or 0.3) + (AFTER[clip] or 0.3)
+	visual.clipUntil = clock + (lead or LEAD[clip] or 0.3) + (AFTER[clip] or 0.3)
 	visual.body.rig:play(clip, lead)
 end
 
@@ -346,7 +347,7 @@ local function die(id: number, visual: Visual, instantly: boolean)
 	local push = if boss then 0 else 7 * math.min(1.6 / visual.def.radius, 1)
 	table.insert(dying, {
 		visual = visual,
-		untilTime = now + (if boss then BOSS_DEATH_SECONDS else DEATH_SECONDS),
+		untilTime = clock + (if boss then BOSS_DEATH_SECONDS else DEATH_SECONDS),
 		pushX = math.sin(visual.yaw) * push,
 		pushZ = math.cos(visual.yaw) * push,
 	})
@@ -460,7 +461,7 @@ local function onFx(message: any)
 	for _, data in message.telegraphs or {} do
 		local visual = visuals[data.id]
 		if visual and visual.def.style == "explode" then
-			visual.fuseFrom, visual.fuseUntil = now, now + data.seconds
+			visual.fuseFrom, visual.fuseUntil = clock, clock + data.seconds
 		end
 	end
 	for _, id in message.attacks or {} do
@@ -498,7 +499,7 @@ end
 
 -- Ruch ----------------------------------------------------------------------
 
-local function nextSegment(snapshot: Queued, now: number)
+local function nextSegment(snapshot: Queued)
 	fromTime, toTime = toTime, snapshot.time
 	for _, visual in visuals do
 		visual.fromX, visual.fromZ = visual.toX, visual.toZ
@@ -524,10 +525,10 @@ local function nextSegment(snapshot: Queued, now: number)
 		-- Wolniejszy ruch to tylko rozpychanie w tłumie, nie chód.
 		if visual.speed > visual.def.speed * 0.3 then
 			visual.moving = true
-			if now >= visual.lookUntil then
+			if clock >= visual.lookUntil then
 				visual.goalYaw = math.atan2(-dx, -dz)
 			end
-		elseif now >= visual.lookUntil then
+		elseif clock >= visual.lookUntil then
 			visual.goalYaw = yawToNearest(entry.x, entry.z, positions) or visual.goalYaw
 		end
 	end
@@ -554,9 +555,14 @@ local function render(dt: number)
 	end
 	local now = os.clock()
 	frame += 1
+	-- Wejście bossa też wstrzymuje grę, ale wtedy boss ma się ruszać.
+	if player:GetAttribute("Paused") == true and player:GetAttribute("Cinematic") ~= true then
+		dt = 0
+	end
+	clock += dt
 	playTime = math.min(math.max(playTime, now + clockOffset - DELAY), latestTime)
 	while #queue > 0 and (playTime > toTime or queue[1].time <= toTime) do
-		nextSegment(table.remove(queue, 1) :: Queued, now)
+		nextSegment(table.remove(queue, 1) :: Queued)
 	end
 
 	local length = toTime - fromTime
@@ -572,18 +578,18 @@ local function render(dt: number)
 		local rig = body.rig
 		if visual.fuseUntil > 0 then
 			-- Lont: błyska coraz szybciej, aż do wybuchu.
-			if now >= visual.fuseUntil + 0.3 then
+			if clock >= visual.fuseUntil + 0.3 then
 				visual.fuseUntil = 0
 				rig:flash(false)
 			else
-				local t = math.clamp((now - visual.fuseFrom) / (visual.fuseUntil - visual.fuseFrom), 0, 1)
+				local t = math.clamp((clock - visual.fuseFrom) / (visual.fuseUntil - visual.fuseFrom), 0, 1)
 				rig:flash(math.floor((3 + 7 * t) * t * 2) % 2 == 1)
 			end
 		elseif visual.flashUntil > 0 and now >= visual.flashUntil then
 			visual.flashUntil = 0
 			rig:flash(false)
 		end
-		if visual.clip and now >= visual.clipUntil then
+		if visual.clip and clock >= visual.clipUntil then
 			visual.clip = nil
 			visual.base = ""
 		end
@@ -634,7 +640,7 @@ local function render(dt: number)
 	for i = #dying, 1, -1 do
 		local item = dying[i]
 		local visual = item.visual
-		if now >= item.untilTime then
+		if clock >= item.untilTime then
 			table.remove(dying, i)
 			giveBack(visual)
 			continue
@@ -693,7 +699,7 @@ local function newHost(): BossShow.Host
 				if dx * dx + dz * dz > 0.25 then
 					visual.goalYaw = math.atan2(-dx, -dz)
 				end
-				visual.lookUntil = os.clock() + seconds
+				visual.lookUntil = clock + seconds
 			end
 		end,
 		hide = function(id, isHidden)

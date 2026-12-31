@@ -40,7 +40,6 @@ local MAX_BOOST_SECONDS = 1e7
 local BOOST_NAMES: { [string]: string } = { money2 = "2x Money", exp2 = "2x EXP", luck2 = "2x Luck" }
 -- W czasie rundy licznik wzmocnień wysyłamy co tyle sekund, a nie co krok.
 local BOOST_SEND_SECONDS = 5
-local RECEIPT_WAIT_SECONDS = 20
 
 local random = Random.new()
 local started = false
@@ -436,10 +435,10 @@ local function processReceipt(receipt: { [string]: any }): Enum.ProductPurchaseD
 	if not player then
 		return later
 	end
-	-- Roblox ponawia stare zakupy zaraz po wejściu, często przed wczytaniem profilu.
-	local deadline = os.clock() + RECEIPT_WAIT_SECONDS
+	-- Roblox ponawia stare zakupy zaraz po wejściu, często przed wczytaniem profilu, a potem
+	-- dopiero przy następnym zakupie lub wejściu. Czekamy więc, aż profil się wczyta.
 	while not Profiles.get(player) do
-		if player.Parent ~= Players or os.clock() > deadline then
+		if player.Parent ~= Players then
 			return later
 		end
 		task.wait(0.25)

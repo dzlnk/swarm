@@ -34,7 +34,7 @@ type Pad = {
 	part: BasePart,
 	panel: string,
 	half: Vector3,
-	rim: BasePart?,
+	rims: { BasePart },
 	title: TextLabel?,
 	note: TextLabel?,
 }
@@ -42,6 +42,10 @@ type Gate = {
 	part: BasePart,
 	arena: string,
 	color: Color3,
+	clear: number, -- przezroczystość otwartego portalu, taka jak na mapie
+	lock: Instance?, -- kłódka z łańcuchami, stoi przed portalem
+	lockParent: Instance?,
+	sign: BillboardGui,
 	unlocked: boolean?,
 	emitter: ParticleEmitter,
 	lights: { [Light]: number },
@@ -202,14 +206,23 @@ local function newSparkles(part: BasePart, color: Color3, rate: number): Particl
 	return emitter
 end
 
--- Świecąca obwódka: trochę większa kopia pola, schowana tuż pod jego wierzchem.
-local function newRim(part: BasePart): BasePart?
-	if part.Transparency >= 0.95 then
-		return nil
+-- Świecąca obwódka z mapy, a gdy jej nie ma: trochę większa kopia pola tuż pod jego wierzchem.
+local function rimsOf(part: BasePart): { BasePart }
+	local rims: { BasePart } = {}
+	for _, item in (part.Parent :: Instance):GetChildren() do
+		if item:IsA("BasePart") and item.Name == "PadGlow" then
+			local away = item.CFrame.Position - part.CFrame.Position
+			if math.max(math.abs(away.X), math.abs(away.Z)) < 7 then
+				table.insert(rims, item)
+			end
+		end
+	end
+	if #rims > 0 or part.Transparency >= 0.95 then
+		return rims
 	end
 	local rim = part:Clone()
 	if not rim then
-		return nil
+		return rims
 	end
 	rim:ClearAllChildren()
 	for name in rim:GetAttributes() do
@@ -231,7 +244,8 @@ local function newRim(part: BasePart): BasePart?
 	rim.CanQuery = false
 	rim.CastShadow = false
 	rim.Parent = part.Parent
-	return rim
+	table.insert(rims, rim)
+	return rims
 end
 
 local function halfOf(part: BasePart): Vector3
@@ -253,7 +267,7 @@ local function hasOwnText(part: BasePart): boolean
 end
 
 local function addPad(part: BasePart, panel: string)
-	local pad: Pad = { part = part, panel = panel, half = halfOf(part) }
+	local pad: Pad = { part = part, panel = panel, half = halfOf(part), rims = rimsOf(part) }
 	-- Najpierw sprawdzamy napisy mapy, żeby nie powtórzyć szyldu.
 	local signed = hasOwnText(part)
 	if panel ~= "Portal" and (panel == "Daily" or not signed) and part:GetAttribute("NoLabel") ~= true then
@@ -264,7 +278,6 @@ local function addPad(part: BasePart, panel: string)
 		note.Text = ""
 		pad.title, pad.note = title, note
 	end
-	pad.rim = newRim(part)
 	newSparkles(part, part.Color, 3)
 	table.insert(pads, pad)
 end
@@ -286,10 +299,16 @@ local function addGate(part: BasePart, arena: string)
 	end
 	local thin = math.min(part.Size.X, part.Size.Z)
 	local title, note = newSign(part, 9, 4.2, 0, thin / 2 + 1)
+	local model = part:FindFirstAncestorOfClass("Model")
+	local lock = model and model:FindFirstChild("Lock")
 	table.insert(gates, {
 		part = part,
 		arena = arena,
 		color = part.Color,
+		clear = part.Transparency,
+		lock = lock,
+		lockParent = if lock then lock.Parent else nil,
+		sign = title.Parent :: BillboardGui,
 		emitter = newSparkles(part, part.Color, 14),
 		lights = lights,
 		title = title,
@@ -334,8 +353,15 @@ local function refreshGates()
 		gate.unlocked = unlocked
 		TweenService:Create(gate.part, TweenInfo.new(if isOpening then 1.2 else 0.3), {
 			Color = if unlocked then gate.color else gate.color:Lerp(LOCKED_COLOR, 0.8),
-			Transparency = if unlocked then 0.4 else 0.15,
+			Transparency = if unlocked then gate.clear else math.min(gate.clear, 0.15),
 		}):Play()
+		local lock = gate.lock
+		if lock then
+			lock.Parent = if unlocked then nil else gate.lockParent
+			-- Napis przed kłódką i pod nią, inaczej łańcuchy by go zasłoniły.
+			gate.sign.StudsOffsetWorldSpace = Vector3.new(0, if unlocked then 0 else -4.2, 0)
+			gate.sign.StudsOffset = Vector3.new(0, 0, if unlocked then 1.3 else 7)
+		end
 		gate.emitter.Enabled = unlocked
 		if isOpening then
 			gate.emitter:Emit(60)
@@ -370,9 +396,8 @@ end
 local function pulse()
 	local wave = 0.5 + 0.5 * math.sin(os.clock() * 2.4)
 	for _, pad in pads do
-		local rim = pad.rim
-		if rim then
-			rim.Transparency = if pad == currentPad then 0.05 else 0.35 + 0.35 * wave
+		for _, rim in pad.rims do
+			rim.Transparency = if pad == currentPad then 0 else 0.1 + 0.45 * wave
 		end
 	end
 end
