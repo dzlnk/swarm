@@ -49,14 +49,14 @@ class G:
         for s in (-1, 1):
             self.wedge(n, (D, rise, W / 2), (x + s * W / 4, y + rise / 2, z), (0, -90 * s, 0), color, **kw)
 
-    def roof(self, W, D, rise, y, x=0, z=0, ov=2, oz=1.6, t=.7, snow=.8, horns=2.2, lobes=None, trim=TRIM, ends=(1, -1), rng=None):
+    def roof(self, W, D, rise, y, x=0, z=0, ov=2, oz=1.6, t=.7, snow=.8, horns=2.2, tiles=True, lobes=None, trim=TRIM, ends=(1, -1), rng=None):
         """Two steep slabs with thick snow, white barge boards crossing over the ridge."""
         a = math.atan2(rise, W / 2); run = math.hypot(rise, W / 2) + ov; deg = math.degrees(a)
         for s in (-1, 1):
             def at(l, up, zz=0):  # point at distance l down the slope, up above it
                 return (x + s * (math.cos(a) * l + math.sin(a) * up), y + rise - math.sin(a) * l + math.cos(a) * up, z + zz)
             r = (0, 0, -s * deg)
-            self.planks('RoofShingles', (run, t, D + 2 * oz), at(run / 2, t / 2), r, SHINGLE)
+            if tiles: self.planks('RoofShingles', (run, t, D + 2 * oz), at(run / 2, t / 2), r, SHINGLE)
             L = run * (.62 if lobes else .92)
             self.box('RoofSnow', (L, snow, D + 2 * oz - .7), at(L / 2, t + snow / 2 - .05), r, SNOW)
             if lobes:
@@ -139,7 +139,7 @@ def house(k, x, z, yaw, OW, OD, side, col, shut, h=11, rise=12, door=RED, light=
             g.box('CornerPost', (1.3, h - 1.7, 1.3), (cx + sx * (W / 2 - .3), 1.7 + (h - 1.7) / 2, cz + sz * (D / 2 - .3)), color=DARK)
     g.box('WallStud', (W + .5, h - 2, .7), (cx, 1.8 + (h - 2) / 2, cz), color=DARK)
     # gable timbering, front and back at once
-    g.box('KingPost', (.8, rise - 1, D + .6), (cx, h + rise / 2 - .5, cz), color=DARK)
+    g.box('KingPost', (.8, rise * .5, D + .6), (cx, h + rise * .25, cz), color=DARK)
     g.box('CollarBeam', (W * .5, .7, D + .7), (cx, h + rise * .5, cz), color=DARK)
     for s in (-1, 1):
         g.box('GableStrut', (.55, rise * .42, D + .5), (cx + s * W * .17, h + rise * .24, cz), (0, 0, s * 32), color=DARK)
@@ -155,7 +155,7 @@ def house(k, x, z, yaw, OW, OD, side, col, shut, h=11, rise=12, door=RED, light=
     dx = cx + W * .16 * -side
     g.box('DoorFrame', (5.6, 9, .7), (dx, 6, F + .2), color=TRIM)
     g.planks('Door', (4.2, 7.8, .5), (dx, 5.6, F + .45), color=door)
-    for y in (3.4, 7.6): g.box('DoorHinge', (3.4, .35, .2), (dx - .3, y, F + .75), color=IRON, shadow=False)
+    g.box('DoorHinge', (3.4, .5, .2), (dx - .3, 7.6, F + .75), color=IRON, shadow=False)
     g.ball('DoorKnob', .25, (dx + 1.5, 5.4, F + .8), color=YEL, shadow=False)
     wx = cx + W * .33 * side
     windows(g, 'z', D, wx, 6.6, cz, 2, 3, shut, lit[0])
@@ -163,7 +163,6 @@ def house(k, x, z, yaw, OW, OD, side, col, shut, h=11, rise=12, door=RED, light=
     g.box('PorchStep', (5, .7, 1), (dx, .35, F + 4), color=STONE2)
     for s in (-1, 1):
         g.box('PorchPost', (.8, 9, .8), (dx + s * 4.1, 6, F + 3.1), color=DARK)
-        g.box('PorchRail', (.4, .5, 2.4), (dx + s * 4.1, 4.2, F + 1.7), color=TRIM, shadow=False)
     g.box('PorchBeam', (9.6, .8, .8), (dx, 10.4, F + 3.1), color=DARK)
     g.roof(8.4, 3.4, 4.6, 10.6, dx, F + 1.7, ov=1.3, oz=.5, t=.45, snow=.6, horns=1.2, ends=(1,))
     lantern(g, dx + 2.9 * side, 8.6, F + 3.1, light, .9)
@@ -210,7 +209,7 @@ def hall(k, x, z):
     col, col2 = '#5e4a42', '#4c5f7c'
     g.box('HallBase', (26.4, 2, D + 1), (0, 1, z0), color=STONE, mat='Slate')
     g.planks('HallAisles', (24.6, 8.4, D), (0, 6.2, z0), color=col)
-    g.planks('HallNave', (16, 19, D), (0, 11.5, z0), color=col2)
+    g.planks('HallNave', (16, 11, D), (0, 15.5, z0), color=col2)
     g.gable('HallGable', 16, D, 15, 21, 0, z0, col2, mat='Plastic', tex='planks')
     g.box('HallSill', (25.3, .8, D + .7), (0, 2.3, z0), color=DARK)
     g.box('HallBeam', (25.3, .8, D + .7), (0, 10, z0), color=DARK)
@@ -219,7 +218,7 @@ def hall(k, x, z):
     for i in range(5):
         zz = z0 - D / 2 + .6 + i * (D - 1.2) / 4
         g.box('HallPost', (25.5, 8, 1.1), (0, 6.2, zz), color=DARK)
-        g.box('NavePost', (16.8, 4.4, .8), (0, 18.6, zz), color=DARK)
+        if i % 2 == 0: g.box('NavePost', (16.8, 4.4, .8), (0, 18.6, zz), color=DARK)
         if i < 4:
             zm = zz + (D - 1.2) / 8
             windows(g, 'x', 24.6, 0, 6.4, zm, 2.4, 3.2, None, i % 2 == 0)
@@ -230,11 +229,10 @@ def hall(k, x, z):
         g.wedge('AisleGable', (D, 4.6, 4.4), (s * 10.2, 12.6, z0), (0, -90 * s, 0), col, mat='Plastic', tex='planks')
         g.planks('AisleRoof', (8.4, .7, D + 2.4), (s * 10.9, 12.6, z0), (0, 0, -s * a), SHINGLE)
         g.box('AisleSnow', (7, .9, D + 1.6), (s * 10.8, 13.6, z0), (0, 0, -s * a), SNOW)
-        for e in (1, -1):
+        for e in (1,):
             g.box('AisleBarge', (8.8, 1.1, .5), (s * 10.9, 12.9, z0 + e * (D / 2 + 1.4)), (0, 0, -s * a), TRIM)
         # front: banner and shields
-        g.box('BannerRod', (4, .35, .35), (s * 5.2, 20, F + .9), color=IRON, shadow=False)
-        g.box('Banner', (3.2, 6.4, .2), (s * 5.2, 16.7, F + .85), color=NAVY)
+        g.box('Banner', (3.2, 7, .2), (s * 5.2, 17, F + .85), color=NAVY)
         g.wedge('BannerTip', (.2, 1.6, 1.6), (s * 5.2 - .8, 12.7, F + .85), (180, 90, 0), NAVY)
         g.wedge('BannerTip', (.2, 1.6, 1.6), (s * 5.2 + .8, 12.7, F + .85), (180, -90, 0), NAVY)
         for r in (0, 60, 120):
@@ -251,7 +249,7 @@ def hall(k, x, z):
     g.box('HallCollar', (8, .8, D + .9), (0, 28.4, z0), color=DARK)
     for s in (-1, 1): g.box('HallStrut', (.7, 7, D + .7), (s * 2.7, 24.8, z0), (0, 0, s * 33), color=DARK)
     g.roof(16, D, 15, 21, 0, z0, ov=2.2, oz=2, t=.8, snow=1, horns=2.6, lobes=4, rng=random.Random(4))
-    dragon(g, 0, 36.4, F + 1.4, 1, 1.25); dragon(g, 0, 36.4, z0 - D / 2 - 1.4, -1, 1.25)
+    dragon(g, 0, 36.4, F + 1.4, 1, 1.25)
     # ridge turret
     g.planks('Turret', (6, 8, 6), (0, 37.5, z0 - 1), color=col)
     g.box('TurretBeam', (6.8, .7, 6.8), (0, 41.4, z0 - 1), color=TRIM)
@@ -271,7 +269,7 @@ def hall(k, x, z):
     g.box('PorchBeam', (12.6, 1, 6), (0, 12.2, 16), color=DARK)
     g.gable('PorchGable', 11, 4.6, 7, 12.6, 0, 16, col)
     g.box('PorchKing', (.7, 6.4, .5), (0, 15.8, 18.4), color=TRIM)
-    g.box('PorchStar', (3, .6, .5), (0, 15.6, 18.5), color=TRIM)
+    g.box('PorchStar', (1.7, 1.7, .4), (0, 15.4, 18.6), (0, 0, 45), CYAN, shadow=False)
     g.roof(11, 5, 7, 12.7, 0, 16, ov=1.4, oz=.8, t=.55, snow=.7, horns=1.6, ends=(1,))
     dragon(g, 0, 20, 18.4, 1, .75)
     g.box('HallDoorFrame', (9, 9.4, .8), (0, 6.6, F + .2), color=TRIM)
@@ -296,7 +294,6 @@ def tower(k, x, z):
         q.box('TowerRail', (11.6, .6, .5), (0, 29.2, 5.6), color=TRIM)
         q.planks('TowerParapet', (11, 1.9, .3), (0, 27.4, 5.5), color=NAVY if i % 2 else '#5e4a42')
         q.box('TowerPost', (.9, 9.6, .9), (5.4, 30.6, 5.4), color=DARK)
-        q.box('TowerStrut', (.5, 3.4, .5), (3, 34, 5.4), (0, 0, -45), DARK, shadow=False)
     g.box('TowerDeck', (12.6, 1, 12.6), (0, 25.8, 0), color=WOOD, mat='WoodPlanks')
     g.box('TowerBeam', (12.4, .8, 12.4), (0, 35.2, 0), color=DARK)
     g.pyramid('TowerRoof', 15.4, 12, (0, 35.6, 0), SHINGLE)
@@ -307,8 +304,10 @@ def tower(k, x, z):
     g.cyl('TowerFire', 1.4, .3, (0, 28.6, 0), color='#ff8a3a', mat='Neon', fx='fire', light=('#ff9a45', 40, 2))
     g.box('TowerDoorFrame', (4.8, 7.8, .6), (0, 5.4, 6), color=TRIM)
     g.planks('TowerDoor', (3.6, 7, .5), (0, 5, 6.2), color=NAVY)
-    for y in (3.4, 6.8): g.box('TowerHinge', (3, .35, .2), (0, y, 6.5), color=IRON, shadow=False)
+    g.box('TowerHinge', (3, .5, .2), (0, 6.6, 6.5), color=IRON, shadow=False)
     lantern(g, 3.9, 7.4, 6.5)
+    g.box('TowerSlitFrame', (12, 4.4, 2.8), (0, 6.4, 0), color=TRIM)
+    g.box('TowerSlit', (12.2, 3.4, 1.8), (0, 6.4, 0), color='#ffc873', shadow=False)
     g.drift(8, 1.45, 2.4, -7.2, 0, 90)
 
 
@@ -351,7 +350,6 @@ def stall(k, x, z, yaw, c, goods, light=False, W=10):
         g.box('AwningStripe', (A * .2, .5, 8.5), (o * A, 11, .1), (16, 0, 0), c)
         g.box('AwningFlap', (A * .2, 1.3, .35), (o * A, 9.35, 4.12), color=c, shadow=False)
     g.box('AwningSnow', (W * .95, .6, 4.6), (-.2, 11.9, -1.5), (16, 0, 0), SNOW)
-    g.box('AwningSnow', (W * .4, .5, 2.4), (-W * .2, 10.98, 1.7), (16, 0, 0), SNOW)
     lantern(g, W / 2 - 1.7, 8.2, 3, light, .85)
     if goods == 'fish':
         for i in range(4):
@@ -378,12 +376,10 @@ def sledge(k, x, z, yaw, load=True):
         g.box('SledgeRunner', (.35, .5, 9), (s * 1.8, .35, 0), color=IRON)
         g.box('SledgeCurl', (.35, 2.6, .5), (s * 1.8, 1.4, 4.9), (28, 0, 0), IRON)
         g.box('SledgeRail', (.4, .5, 7.6), (s * 2, 2.5, -.2), color=NAVY)
-        for zz in (-2.8, 2.4): g.box('SledgeLeg', (.35, 1.4, .4), (s * 1.8, 1.2, zz), color=DARK, shadow=False)
     g.planks('SledgeBed', (3.9, .4, 8), (0, 1.9, -.2), color=WOOD)
     g.box('SledgeBar', (4.4, .4, .4), (0, 2.6, 5.4), color=DARK)
     if load:
         g.box('SledgeCrate', (2.8, 2.2, 2.8), (0, 3.2, -2.2), (0, 8, 0), '#8a6c50')
-        g.box('SledgeCrateBand', (2.95, .4, 2.95), (0, 3.2, -2.2), (0, 8, 0), DARK, shadow=False)
         g.box('SledgeSack', (2.6, 1.5, 2), (.1, 2.8, 1), (0, -12, 6), '#b9a88c')
         g.box('SledgeSnow', (2.7, .4, 2.7), (0, 4.45, -2.2), (0, 8, 0), SNOW, shadow=False)
 
@@ -398,7 +394,7 @@ def well(k, x, z, yaw=0):
     g.box('WellRope', (.18, 2.4, .18), (0, 6.1, 0), color='#c9b48f', shadow=False)
     g.cyl('WellBucket', .75, 1.2, (0, 4.6, 0), color='#8a6c50')
     g.gable('WellGable', 6, 3.6, 3.2, 10, 0, 0, WOOD)
-    g.roof(6, 3.6, 3.2, 10, 0, 0, ov=1, oz=.7, t=.4, snow=.5, horns=.9)
+    g.roof(6, 3.6, 3.2, 10, 0, 0, ov=1, oz=.7, t=.05, snow=.7, horns=.9, tiles=False)
 
 
 def build(k):
@@ -419,23 +415,23 @@ def build(k):
     logs(g, sx + .2, cz - 2, 9, 2)
     g, sx, cz, F = house(k, 47, -23, -90, 18, 26, -1, '#7a5648', NAVY, h=11, rise=11, door=NAVY, seed=5)
     barrel(g, sx, cz + 6)
-    house(k, 122.6, -67, -90, 22, 20, 1, '#75604f', '#3f6d9c', door='#3f6d9c', light=True, seed=8, rise=13, back=False)
-    house(k, 30, -120.4, 0, 24, 20, 1, '#6a5148', '#6f93b5', door=NAVY, seed=14, rise=13, back=False, ice=5)
+    house(k, 121.4, -67, -90, 22, 20, 1, '#75604f', '#3f6d9c', door='#3f6d9c', light=True, seed=8, rise=13, back=False)
+    house(k, 30, -121.4, 0, 24, 20, 1, '#6a5148', '#6f93b5', door=NAVY, seed=14, rise=13, back=False)
     tower(k, 29, -89)
 
     # ---- woodcutters' yard with the well
-    pine(k, 127, -124, 1.2, 10); pine(k, 116.5, -127.5, .95, 40); pine(k, 128.5, -110, .9, 25)
-    logs(G(k, 113.5, -118), 0, 0, 9, 3)
-    well(k, 116, -107, -60)
-    k.obstacle(121.5, -117.5, 21, 29)
+    pine(k, 125.3, -124.3, 1.2, 10); pine(k, 116, -126, .95, 40)
+    logs(G(k, 114.4, -113), 0, 0, 9, 3)
+    well(k, 125, -111.6, -30)
+    k.obstacle(121, -119.5, 21, 24)
 
     # ---- market square
-    k.box('MarketPaving', (38, .16, 21), (100, .1, -31.5), color='#a99a8e', mat='Plastic', tex='planks', shadow=False)
+    k.box('MarketPaving', (38, .16, 13.2), (100, .1, -27.7), color='#a99a8e', mat='Plastic', tex='planks', shadow=False)
     stall(k, 81.5, -16, 180, NAVY, 'fish')
     stall(k, 93, -16, 180, RED, 'pots', True)
     k.obstacle(87.2, -16, 22.6, 8)
     stall(k, 118, -16, 180, '#3f8fb5', 'cloth')
-    stall(k, 128, -29, -90, NAVY, 'food')
-    k.obstacle(122, -16, 20, 8)
-    k.obstacle(128, -27, 8, 14)
-    sledge(k, 128, -16.6, 170)
+    stall(k, 127.4, -29, -90, NAVY, 'food')
+    k.obstacle(121.5, -16, 20, 8)
+    k.obstacle(127.5, -27, 8, 14)
+    sledge(k, 127.6, -16.6, 170)

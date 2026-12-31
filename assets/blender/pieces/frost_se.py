@@ -91,7 +91,7 @@ def build(k):
             B.wedge('BeastFur', (2.5, 3, .7), (-3.4 + i * 2.5, 5 - (i % 2) * .4, s * 3.75), (180, 0 if s > 0 else 180, 0), color=(FUR2, FUR)[i % 2], shadow=False)
         B.box('BeastEar', (.6, 3.6, 2.8), (-5.6, 11.6, s * 3.9), (0, s * 28, 0), color=FUR2)
         B.box('BeastEye', (.25, .8, .9), (-9.15, 11.7, s * 1.6), color=CYAN, mat='Neon', shadow=False)
-        B.box('BeastBrow', (.6, .5, 1.5), (-9.25, 12.35, s * 1.6), (s * 14, 0, 0), color=FUR2, shadow=False)
+        B.box('BeastBrow', (.6, .5, 1.5), (-9.25, 12.35, s * 1.6), (-s * 16, 0, 0), color=FUR2, shadow=False)
         for dz, sc in ((2.3, 1), (1.2, .62)):  # four tusks
             px, py, a = -8.4, 8.3, -35
             for j in range(4):
@@ -225,12 +225,14 @@ def build(k):
             for i in range(6): f.box('ContainerRib', (1.1, H - 1.4, .35), (-7.5 + i * 3, H / 2, z * (Z / 2 + .1)), color=c2 if i % 2 else c, shadow=False)
         f.box('ContainerDoor', (.3, H - 1.6, Z - 1.4), (-L / 2 - .1, H / 2, 0), color=c2, shadow=False)
         for z in (-1.8, -.6, .6, 1.8): f.box('ContainerBar', (.25, H - 1.6, .22), (-L / 2 - .35, H / 2, z), color=GREY, shadow=False)
+        f.box('ContainerEnd', (.3, H - 1.8, Z - 1.6), (L / 2 + .05, H / 2, 0), color=c2, shadow=False)
+        f.box('ContainerEndBar', (.3, 1.3, Z - .8), (L / 2 + .25, H / 2, 0), color=WHITE, shadow=False)
         p, q = f.at((1, H / 2, Z / 2 + .45), (0, 0, 0))
         k.sign('ContainerSign', (8, 2.6, .2), p, text, 'Back', q, color=WHITE, text_color=c2)
         f.box('ContainerSnow', (L - 1, .9, Z - .8), (.3, H + .45, 0), color=SNOW)
         f.box('ContainerDrift', (L * .55, .7, Z - 2), (-2, H + 1.2, .4), (0, 5, 0), color=SHADE, shadow=False)
     container(Frame(k, (55, 0, 24.6), (0, 1, 0)), RED, RED2, 'SUPPLY 04', 0)
-    container(Frame(k, (56, 8.9, 24.8), (0, -7, 0)), '#3f86bd', '#285d8c', 'FROST LAB', 0)
+    container(Frame(k, (56, 8.45, 24.8), (0, -7, 0)), '#3f86bd', '#285d8c', 'FROST LAB', 0)
     for x, z in ((46.2, 29.6), (63.6, 29.7)):
         k.cyl('Barrel', 1, 2.8, (x, 1.4, z), color='hazard'); k.cyl('BarrelBand', 1.08, .3, (x, 1.9, z), color=DARK, shadow=False)
     for x, z, r, h in ((52, 30.2, 6, 1.4), (60, 19.4, 6, 1.5), (47, 20, 6, 1.6)): mound(x, z, r, h)
@@ -239,6 +241,8 @@ def build(k):
     def pillar(x, z, w, d):
         k.box('ArchRock', (w * .92, 8, d * .92), (x, 4, z), (0, 4, 0), color=SLATE2)
         k.box('ArchRock', (w * .8, 9, d * .8), (x, 11.5, z), (3, -8, 3), color=SLATE)
+        k.box('ArchStrata', (w * .97, 1.1, d * .97), (x, 2.6, z), (0, 4, 0), color=SLATE3, shadow=False)
+        k.box('ArchStrata', (w * .9, .9, d * .9), (x, 8, z), (2, -3, 2), color=SNOW, shadow=False)
         for a in range(4):
             q = math.radians(a * 90 + 20)
             k.box('ArchRock', (3.6, 6 + a * 1.7, 3.2), (x + math.cos(q) * w * .36, 3 + a * .8, z + math.sin(q) * d * .36), (4, a * 31, -5), color=(SLATE3, SLATE, SLATE2, SLATE)[a])
@@ -252,8 +256,8 @@ def build(k):
             t = math.pi * (1 - (i + .5) / n); a = L / 2 * math.cos(t); y = 14.4 + 6 * math.sin(t)
             sl = math.degrees(math.atan2(6 * math.cos(t), L / 2 * math.sin(t))) * .75
             s = (6.4, 5.4, 4.8, 4.4, 4.9, 5.6, 6.6)[i]
-            f.box('ArchStone', (L / n * 1.32, s, s + 1.2), (a, y, 0), (R.uniform(-6, 6), R.uniform(-7, 7), sl), color=(SLATE, SLATE3, SLATE2)[i % 3])
-            f.box('ArchSnow', (L / n * 1.18, .9, s + .2), (a - math.sin(math.radians(sl)) * (s / 2 + .3), y + math.cos(math.radians(sl)) * (s / 2 + .3), 0), (0, 0, sl), color=SNOW, shadow=False)
+            f.box('ArchStone', (L / n * (1.5 if i in (0, 6) else 1.85), s, s + 1.2 + (i % 2) * .5), (a, y, 0), (R.uniform(-6, 6), R.uniform(-7, 7), sl), color=(SLATE, SLATE3, SLATE2)[i % 3])
+            f.box('ArchSnow', (L / n * 1.45, .9, s + .2), (a - math.sin(math.radians(sl)) * (s / 2 + .3), y + math.cos(math.radians(sl)) * (s / 2 + .3), 0), (0, 0, sl), color=SNOW, shadow=False)
             if 1 <= i <= 5:
                 h = R.uniform(1.4, 2.8)
                 f.corner('Icicle', (.8, h, .8), (a, y - s / 2 - h / 2 + .4, R.uniform(-1.6, 1.6)), (180, i * 40, 0), color='#c9f0ff', mat='Glass', alpha=.1, shadow=False)

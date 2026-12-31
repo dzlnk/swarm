@@ -4,9 +4,9 @@ import math, random
 from mathutils import Matrix, Vector as V
 from swarmkit import rot_matrix
 
-BONE, BONE_L, BONE_M, BONE_D = '#cdb88f', '#e2d2ab', '#ad946c', '#7c6549'
-ROCK, ROCK_L, ROCK_D = '#40322f', '#5a4540', '#2c2224'
-OBS, OBS_L = '#2b2433', '#4b3a5c'
+BONE, BONE_L, BONE_M, BONE_D = '#ddccaa', '#f3e7c8', '#bfa984', '#86704f'
+ROCK, ROCK_L, ROCK_D = '#4d3d3a', '#6a534c', '#33282a'
+OBS, OBS_L = '#3a2f48', '#6a5284'
 RED, RED_D, HIDE = '#a02c20', '#6b1f1b', '#7a2a22'
 LAVA, GOLD, PURPLE = '#ff6a1a', '#ffb52e', '#9a4dff'
 WOOD, WOOD_L, CHAR, IRON = '#5b3f30', '#7a5540', '#33282a', '#6a6064'
@@ -60,6 +60,11 @@ def chain(k, name, pts, r0, r1, color=BONE, tip=None, **kw):
     n = len(pts) - 1
     for i in range(n):
         r = r0 + (r1 - r0) * i / max(1, n - 1)
+        if tip and i == n - 1:
+            d = V(pts[i + 1]) - V(pts[i]); prev = V(pts[i]) - V(pts[i - 1])
+            ref = prev - d * (prev.dot(d) / d.dot(d))   # straight edge on the outside of the curve
+            beam(k, name, V(pts[i]) - d * .12, pts[i + 1], r * 1.65, r * 1.65, -ref if ref.length > .05 else (0, 0, 1), shape='corner', color=tip, **kw)
+            continue
         seg(k, name, pts[i], pts[i + 1], r, ext=r * .22, color=tip if tip and i == n - 1 else color, **kw)
 
 
@@ -85,7 +90,7 @@ def spike(k, x, z, w, h, lean, yaw, color=OBS, edge=OBS_L):
     b = h * .62
     f('box', 'Obsidian', (w, b, w * .8), (0, b / 2, 0), color=color, mat='Glass')
     f('corner', 'ObsidianTip', (w, h - b, w * .8), (0, b + (h - b) / 2, 0), color=edge, mat='Glass')
-    f('box', 'Facet', (w * .3, b * .96, .16), (-w * .22, b * .48, -w * .4), color=edge, shadow=False)
+    if h > 12: f('box', 'Facet', (w * .3, b * .96, .16), (-w * .22, b * .48, -w * .4), color=edge, shadow=False)
 
 
 def egg(k, x, y, z, s, tilt, yaw, color='#8e2f26'):
@@ -93,22 +98,20 @@ def egg(k, x, y, z, s, tilt, yaw, color='#8e2f26'):
     for r, h, c in ((1.5, 1.4, color), (1.28, 2.25, color), (.92, 3.1, '#b5482f')):
         k.ball('Egg', r * s, tuple(f.p((0, h * s, 0))), color=c)
     f('box', 'EggCrack', (.22 * s, 1.5 * s, .3 * s), (.1, 1.9 * s, -1.36 * s), (12, 0, 24), color=GOLD, mat='Neon', shadow=False)
-    f('box', 'EggCrack', (.2 * s, 1.1 * s, .3 * s), (.42 * s, 2.7 * s, -1.05 * s), (24, 0, -34), color=LAVA, mat='Neon', shadow=False)
+    if s > 1: f('box', 'EggCrack', (.2 * s, 1.1 * s, .3 * s), (.42 * s, 2.7 * s, -1.05 * s), (24, 0, -34), color=LAVA, mat='Neon', shadow=False)
 
 
-def banner(k, x, z, yaw, h=15, w=5, l=8, lean=0, torn=True):
+def banner(k, x, z, yaw, h=15, w=5, l=7, lean=0, torn=True):
     f = Frame(k, (x, 0, z), (0, yaw, lean))
     k.box('BannerFoot', (2.4, 1.1, 2.4), (x, .5, z), (0, yaw + 20, 0), color=ROCK_L, mat='Slate')
-    f.cyl('Pole', .3, h, (0, h / 2, 0), color=WOOD)
+    f.cyl('Pole', .27, h, (0, h / 2, 0), color=WOOD)
     f.cyl('Crossbar', .22, w + 1.4, (0, h - 1.2, -.35), 'x', color=WOOD_L)
     f('wedge', 'PoleTip', (.7, 2, .5), (0, h + .9, 0), color=GOLD)
     y = h - 1.4 - l / 2
     f('box', 'Banner', (w, l, .16), (0, y, -.5), color=RED)
-    for s in (-1, 1): f('box', 'BannerHem', (.35, l, .22), (s * (w / 2 - .3), y, -.5), color=GOLD if s < 0 else GOLD, shadow=False)
-    f('wedge', 'BannerTail', (.16, w / 2, 2.4), (-w / 4, y - l / 2 - 1.2, -.5), (90, 0, 90) if 0 else (0, 0, 0), color=RED) if 0 else None
-    a, b, c, m = (-w / 2, y - l / 2, -.5), (w / 2, y - l / 2, -.5), 2.6, (0, y - l / 2, -.5)
-    tri(k, 'BannerTail', f.p(a), f.p(m), f.p((-w / 2 + .3, y - l / 2 - c, -.5)), .16, color=RED)
-    tri(k, 'BannerTail', f.p(m), f.p(b), f.p((w / 2 - .3, y - l / 2 - c * (.55 if torn else 1), -.5)), .16, color=RED)
+    f('box', 'BannerHem', (w + .6, l - .1, .08), (0, y, -.5), color=GOLD, shadow=False)
+    for e, c in ((-1, 2.4), (1, 1.5 if torn else 2.4)):
+        q = y - l / 2; tri(k, 'BannerTail', f.p((e * w / 2, q, -.5)), f.p((0, q, -.5)), f.p((e * w / 2, q - c, -.5)), .16, color=RED)
     # emblem: a horned skull
     f('box', 'Emblem', (1.7, 1.5, .12), (0, y + .8, -.64), color=BONE_L, shadow=False)
     f('box', 'Emblem', (1, 1.5, .12), (0, y - .5, -.64), color=BONE_L, shadow=False)
@@ -133,7 +136,7 @@ def tree(k, rnd, x, z, h, yaw):
 def sword(k, x, z, yaw, lean, s=1):
     f = Frame(k, (x, 0, z), (lean, yaw, 0))
     f('box', 'OldBlade', (.6 * s, 3.4 * s, .16), (0, 1.5 * s, 0), color='#8d8488', mat='Metal')
-    f('box', 'OldGuard', (2 * s, .35, .45), (0, 3.3 * s, 0), color=GOLD if s > 1 else '#8a5a2e', mat='Metal')
+    f('box', 'OldGuard', (1.35 * s, .35, .4), (0, 3.3 * s, 0), color=GOLD if s > 1 else '#8a5a2e', mat='Metal')
     f.cyl('OldGrip', .17, 1.3 * s, (0, 4 * s, 0), color=RED_D)
 
 
@@ -141,7 +144,6 @@ def shield(k, x, z, yaw, y=.3, tilt=8):
     f = Frame(k, (x, y, z), (tilt, yaw, 0))
     f.cyl('OldShield', 1.5, .25, (0, 0, 0), color=RED_D, shadow=False)
     f.cyl('OldShieldRim', 1.05, .3, (0, .06, 0), color=IRON, shadow=False)
-    f.cyl('OldShieldBoss', .4, .5, (0, .12, 0), color='#a88a4a', shadow=False)
 
 
 def loose_bone(k, x, z, l, yaw, r=.42, color=BONE_M):
@@ -161,12 +163,14 @@ def crack(k, pts, w, y=.17):
 
 def wheel(f, pos, r, rot=(0, 0, 0), broken=False):
     g = Frame(f.k, pos, rot, f)
-    n = 8
-    for i in range(n - (3 if broken else 0)):
-        a = 2 * math.pi * (i + .5) / n; l = 2 * r * math.tan(math.pi / n) + .3
-        g('box', 'WheelRim', (.7, .6, l), (0, r * math.cos(a), r * math.sin(a)), (math.degrees(a), 0, 0), color=WOOD_L if i % 2 else WOOD, mat='Wood')
-    for i in range(2): g('box', 'Spoke', (.35, 2 * r, .45), (0, 0, 0), (45 + 90 * i, 0, 0), color=WOOD, mat='Wood')
-    g.cyl('Hub', .65, 1.1, (0, 0, 0), 'x', color=IRON, mat='Metal')
+    if broken:
+        for i in range(5):
+            a = 2 * math.pi * (i + .5) / 8; l = 2 * r * math.tan(math.pi / 8) + .3
+            g('box', 'WheelRim', (.7, .6, l), (0, r * math.cos(a), r * math.sin(a)), (math.degrees(a), 0, 0), color=WOOD_L if i % 2 else WOOD, mat='Wood')
+    else:
+        g.cyl('WheelRim', r + .3, .7, (0, 0, 0), 'x', color=WOOD_L, mat='Wood'); g.cyl('WheelInset', r - .35, .76, (0, 0, 0), 'x', color=CHAR, mat='Wood')
+    for i in range(2): g('box', 'Spoke', (.95, 2 * r - .5, .5), (0, 0, 0), (45 + 90 * i, 0, 0), color=WOOD, mat='Wood')
+    g.cyl('Hub', .65, 1.3, (0, 0, 0), 'x', color=IRON, mat='Metal')
 
 
 # ------------------------------------------------------------------ the dragon
@@ -177,7 +181,7 @@ def skull(k):
     b = lambda n, s, p, r=(0, 0, 0), c=BONE, sh='box', fr=U, **kw: fr(sh, n, s, p, r, color=c, **kw)
     with k.group('DragonSkull'):
         b('Palate', (18.4, 1, 26), (0, .9, -14.5), c='#5a3a30')
-        for i in range(5): b('PalateRidge', (17, .7, .9), (0, .25, -5 - i * 4.4), c=BONE_D, shadow=False)
+        for i in range(4): b('PalateRidge', (17, .7, .9), (0, .25, -6 - i * 5.4), c=BONE_D, shadow=False)
         b('PalateKeel', (1.4, .8, 23), (0, .15, -14.5), c=BONE_D, shadow=False)
         # muzzle
         b('Muzzle', (17.6, 4.4, 16), (0, 3.5, -19), c=BONE)
@@ -186,7 +190,7 @@ def skull(k):
         b('NoseTip', (15, 5, 2.6), (0, 3.4, -28), c=BONE_L)
         b('NoseTipTop', (10.6, 1.8, 3), (0, 6.6, -26.6), (-14, 0, 0), c=BONE_L)
         for s in (-1, 1):
-            b('MuzzleSlope', (4, 1.2, 15), (s * 7.3, 6.2, -18.6), (0, 0, -s * 33), c=BONE)
+            b('MuzzleSlope', (4, 1.2, 15), (s * 7.4, 5.7, -18.6), (0, 0, -s * 33), c=BONE)
             b('LipPlate', (2.6, 1.9, 19), (s * 9.5, 1, -18.6), c=BONE_L)
             b('CheekPlate', (1.1, 2.1, 8), (s * 9.2, 4.1, -20.6), (0, 0, 0), c=BONE_M)
             b('Fissure', (.3, .45, 6), (s * 9.7, 4.6, -20.6), (14, 0, 0), c=BONE_D, shadow=False)
@@ -208,24 +212,22 @@ def skull(k):
             for i in range(7):
                 l = (2.6, 3.2, 2.4, 3, 2.3, 2.8, 2)[i]
                 b('Tooth', (1.2, l, 1.7), (s * 9.5, .1 - l / 2, -25 + i * 2.35), (180, 0, 0), c=BONE_L, sh='wedge')
-            chain(k, 'Fang', [U.p(q) for q in ((s * 8.8, 1.2, -27.6), (s * 9.3, -2, -28.1), (s * 9.2, -4.6, -27.6), (s * 9, -6.4, -26.4))], 1.15, .45, BONE_L)
-            for i in (-1, 1): b('FrontTooth', (1.3, 2.3, 1.1), (s * 4 + i * 1.4, -.2, -28.4), (180, 0, 0), c=BONE_L, sh='wedge')
+            chain(k, 'Fang', [U.p(q) for q in ((s * 8.8, 1.2, -27.6), (s * 9.3, -2, -28.1), (s * 9.2, -4.6, -27.6), (s * 9, -6.4, -26.4))], 1.15, .8, BONE_L, tip=BONE_L)
+            for i in (-1, 1): b('FrontTooth', (1.1, 2.7, 2), (s * 4 + i * 1.6, -.2, -28.4), (180, 90 * i, 0), c=BONE_L, sh='wedge')
             # horns
-            chain(k, 'Horn', [U.p(q) for q in ((s * 6.8, 10, -2), (s * 9.6, 14.2, 2), (s * 12, 16.6, 7), (s * 13, 20, 11.6), (s * 12.4, 24.8, 14), (s * 11, 29, 14.4))], 2.2, .6, BONE_M, tip=BONE_L)
+            chain(k, 'Horn', [U.p(q) for q in ((s * 6.8, 10, -2), (s * 9.6, 14.2, 2), (s * 12, 16.6, 7), (s * 13, 20, 11.6), (s * 12.4, 24.8, 14), (s * 11, 29, 14.4))], 2.2, 1.0, BONE_M, tip=BONE_L)
             k.cyl('HornRing', 2.6, 1.1, tuple(U.p((s * 7.4, 10.9, -1.1))), rot=euler(basis(U.R @ V((s * 2.8, 4.2, 4)))), color=BONE_D)
-            k.cyl('HornRing', 2.35, .7, tuple(U.p((s * 9.4, 13.9, 1.7))), rot=euler(basis(U.R @ V((s * 2.8, 4.2, 4)))), color=BONE_D)
-            chain(k, 'CheekHorn', [U.p(q) for q in ((s * 11, 2.6, -2), (s * 14, 2.8, 2), (s * 15.6, 4.4, 5.6), (s * 15.8, 6.8, 8))], 1.25, .4, BONE_M, tip=BONE_L)
+            chain(k, 'CheekHorn', [U.p(q) for q in ((s * 11, 2.6, -2), (s * 14, 2.8, 2), (s * 15.6, 4.4, 5.6), (s * 15.8, 6.8, 8))], 1.25, .75, BONE_M, tip=BONE_L)
             # the lower jaw: hinge, bar, teeth
             b('JawHinge', (4.2, 11.4, 5.4), (s * 10.3, 5.4, -3.2), (-6, 0, 0), c=BONE, fr=F)
             b('JawHingeCap', (4.9, 2.4, 6.2), (s * 10.4, 9.6, -3.2), c=BONE_L, fr=F)
-            b('JawCorner', (3.6, 5, 5), (s * 10.2, 2.6, -7.6), (0, 0, 0), c=BONE_M, sh='wedge', fr=F, ) if 0 else None
             b('JawSlope', (3.6, 4.4, 6), (s * 10.2, 4.9, -8.3), c=BONE_M, sh='wedge', fr=F)
             b('JawBar', (3.4, 3.2, 21), (s * 10.1, 1.3, -16), c=BONE, fr=F)
             b('JawRim', (3.9, .9, 20), (s * 10.1, 3, -17), c=BONE_L, fr=F)
             b('JawKeel', (4.1, 1, 22), (s * 10.2, .4, -15.6), c=BONE_D, fr=F)
             for i in range(6):
                 l = (3.4, 2.4, 3, 2.2, 2.6, 1.8)[i]
-                b('Tooth', (1.2, l, 1.7), (s * 9.9, 3.4 + l / 2, -25.6 + i * 2.6), c=BONE_L, sh='wedge', fr=F)
+                b('Tooth', (1.2, l, 1.7), (s * 9.9, 3.4 + l / 2, -25.6 + i * 2.6), (0, 0 if i else 90 * s, 0), c=BONE_L, sh='wedge', fr=F)
         # brain case
         b('BrainCase', (15.6, 9, 12), (0, 5.6, -5.4), c=BONE)
         b('Forehead', (11.6, 2.6, 12), (0, 10.4, -5.4), (-6, 0, 0), c=BONE_L)
@@ -238,12 +240,12 @@ def skull(k):
     k.box('MouthEmber', (1, .2, 1), (-36, .3, 62), color=GOLD, mat='Neon', shadow=False, light=(LAVA, 26, 1.6), fx='embers')
 
 
-def vertebra(k, p, d, s, fin=1, wing=1):
+def vertebra(k, p, d, s, fin=1, wing=1, disc=False, l=2.7):
     """One vertebra at p, heading d, size s."""
     d = V(d).normalized(); x = d.cross(V((0, 1, 0))).normalized(); u = x.cross(d)
     f = Frame(k, p); f.R = Matrix((x, u, -d)).transposed()   # local -Z = heading
-    f.cyl('Vertebra', 1.35 * s, 2.7 * s, (0, 0, 0), 'z', color=BONE)
-    f.cyl('Disc', 1.0 * s, 1.6 * s, (0, 0, 2 * s), 'z', color=BONE_D)
+    f.cyl('Vertebra', 1.35 * s, l * s, (0, 0, 0), 'z', color=BONE)
+    if disc: f.cyl('Disc', 1.0 * s, 1.6 * s, (0, 0, 2 * s), 'z', color=BONE_D)
     if fin: f('wedge', 'SpineFin', (.8 * s, 3.4 * s * fin, 2.3 * s), (0, (1 + 1.7 * fin) * s, .3 * s), (-10, 0, 0), color=BONE_L)
     if wing: f('box', 'SpineWing', (5.2 * s * wing, .75 * s, 1.5 * s), (0, .35 * s, 0), color=BONE_M)
 
@@ -261,10 +263,11 @@ def body(k, rnd):
     top = lambda x: 25.5 + 2.2 * math.cos((x + 82) / 24 * 1.5)
     with k.group('DragonSpine'):
         neck = curve([(-49, 17.6, Z0), (-54, 20.6, Z0), (-59, 24.6, Z0), (-64, top(-64), Z0)], 4)
-        for i, p in enumerate(neck[:4]): vertebra(k, p, neck[i] - neck[i + 1], 1.02 + .06 * i, .9)
+        for i, p in enumerate(neck[:4]): vertebra(k, p, neck[i] - neck[i + 1], 1.02 + .06 * i, .9, disc=True)
         for i in range(12):
             x = -64 - i * 3.9; p, q = V((x, top(x), Z0)), V((x - 1, top(x - 1), Z0))
             vertebra(k, p, p - q, 1.22, 1.15 + .35 * math.sin(i / 11 * math.pi), 1)
+        for a, b in ((-62, -77), (-75, -92), (-90, -109)): seg(k, 'SpineCord', (a, top(a), Z0), (b, top(b), Z0), 1.15, color=BONE_D)
         # pelvis
         for s in (-1, 1):
             beam(k, 'Pelvis', (-101, 23, Z0 + s * 3), (-110.5, 18, Z0 + s * 8.5), 3.4, 1.6, (0, 1, 0), color=BONE_L)
@@ -273,7 +276,7 @@ def body(k, rnd):
         t = curve([(-110.5, 20.6, 62.3), (-114, 16.6, 65.6), (-116.3, 11.4, 71.4), (-116.8, 6.4, 78), (-116.6, 3.2, 85), (-116, 2, 92), (-115.2, 1.5, 98), (-114.8, 1.3, 102)], 13)
         for i, p in enumerate(t[:-1]):
             s = 1.12 - .062 * i
-            vertebra(k, p, p - t[i + 1], s, 1.0, 0 if i > 9 else .8)
+            vertebra(k, p, p - t[i + 1], s, 1.0, 0 if i > 4 else .8, l=(p - t[i + 1]).length / s + .3)
         e = t[-1]
         for a, l in ((0, 4.4), (55, 3), (-55, 3)):
             q = math.radians(a); beam(k, 'TailBlade', e, e + V((math.sin(q) * l * .8, 1 + (a == 0), math.cos(q) * l)), 1.5, .8, (0, 1, 0), shape='wedge', color=BONE_L)
@@ -284,7 +287,7 @@ def body(k, rnd):
             for s in (-1, 1):
                 P = [(x + (.4 * i - 1) * .5, y, Z0 + s * w) for i, (w, y) in enumerate(prof(top(x)))]
                 for i, r in enumerate((.8, 1, 1.15, 1.25, 1.3)): seg(k, 'Rib', P[i], P[i + 1], r, ext=.28, color=(BONE, BONE, BONE_L)[i % 3])
-        for x, n, s in ((-83, 3, 1), (-89, 3, 1), (-83, 2, -1), (-89, 3, -1)):  # snapped ribs over the side exits
+        for x, n, s in ((-83, 3, 1), (-89, 3, 1), (-86, 2, -1)):  # snapped ribs over the side exits
             P = [(x, y, Z0 + s * w) for w, y in prof(top(x))][::-1][:n + 1]
             chain(k, 'SnappedRib', P, 1.3, 1, BONE)
             d = (V(P[-1]) - V(P[-2])).normalized()
@@ -297,9 +300,9 @@ def body(k, rnd):
         for s in (-1, 1):
             z = Z0 + s * 12.4; n = 3
             for i in range(n):
-                x = x0 + 5 + 6 * i - (3 if i == 0 else 0) * 0
-                if i < 2: rock(k, rnd, x - .2, z + s * .3, 3.6, rnd.uniform(2, 3.2), 3); rock(k, rnd, x + .4, z - s * 1, 2.2, rnd.uniform(1, 1.7), 2, ROCK_L)
-                rock(k, rnd, x0 + 2 + 6 * i, z - s * .8, 3, rnd.uniform(1.1, 1.8), 3.4, ROCK)
+                x = x0 + 5 + 6 * i
+                if i < 2: rock(k, rnd, x - .2, z + s * .3, 3.6, rnd.uniform(2, 3.2), 3)
+                rock(k, rnd, x0 + 2 + 6 * i, z - s * .8, 3, rnd.uniform(1.1, 1.8), 3.4, ROCK_L)
             k.obstacle((x0 + x1) / 2, z, x1 - x0, 4.6)
     k.obstacle(-114.5, Z0 + 12.4, 11, 4.6)
     k.obstacle(-116, 88.6, 8, 33.2)
@@ -312,7 +315,7 @@ def wings(k):
     with k.group('DragonWing'):
         seg(k, 'WingArm', (-64, 25.5, 58), (-60, 38.5, 49), 1.55, color=BONE); k.ball('WingElbow', 2, (-60, 38.5, 49), color=BONE_M)
         seg(k, 'WingArm', (-60, 38.5, 49), w, 1.2, color=BONE_L); k.ball('WingWrist', 1.75, tuple(w), color=BONE_M)
-        chain(k, 'WingClaw', [w, w + V((3, 5, -1)), w + V((3, 9, -3)), w + V((1, 12, -4.4))], .9, .35, BONE_L)
+        chain(k, 'WingClaw', [w, w + V((3, 5, -1)), w + V((3, 9, -3)), w + V((1, 12, -4.4))], .9, .6, BONE_L, tip=BONE_L)
         F = [((-85, 62, 40), (-101, 62, 38)), ((-86, 52.5, 39), (-103, 44, 37)), ((-82, 43, 39.5), (-94, 28, 38)), ((-74, 38, 41.5), (-77, 23.5, 41.5))]
         for m, t in F:
             seg(k, 'WingFinger', w, m, .8, color=BONE); k.ball('WingKnuckle', 1.05, m, color=BONE_M); seg(k, 'WingFinger', m, t, .5, color=BONE_L)
@@ -329,21 +332,22 @@ def wings(k):
         w = V((-72, .75, 84)); k.ball('WingWrist', 1.15, (-72, .3, 84), color=BONE_M)
         F = [((-58, .5, 81.5), (-44, .3, 83)), ((-58, .5, 89), (-44, .3, 94)), ((-63, .5, 95), (-55, .3, 105)), ((-71, .5, 96), (-72, .3, 105))]
         for m, t in F:
-            seg(k, 'WingFinger', w, m, .62, color=BONE_M); k.ball('WingKnuckle', .85, (m[0], .35, m[2]), color=BONE_D); seg(k, 'WingFinger', m, t, .42, color=BONE)
+            seg(k, 'WingFinger', w, m, .62, color=BONE_M); seg(k, 'WingFinger', m, t, .42, color=BONE)
         for i in range(3):
             (a, c), (b, d) = [[V((p[0], .1 + .032 * i, p[2])) for p in q] for q in F[i:i + 2]]; o = V((w.x, .1 + .032 * i, w.z))
             kw = dict(color=(RED_D, '#5a2320', RED_D)[i], shadow=False)
-            tri(k, 'WingSkin', o, a, b, .1, **kw); tri(k, 'WingSkin', a, b, a.lerp(c, .75), .1, **kw)
+            tri(k, 'WingSkin', o, a, b, .1, **kw)
+            if i < 2: tri(k, 'WingSkin', a, b, a.lerp(c, .75), .1, **kw)
 
 
 # ------------------------------------------------------------------ props
 
 def nest(k, rnd, x, z, R, eggs, big=True):
     k.cyl('NestBase', R, 1.3, (x, .5, z), color=ROCK, mat='Slate')
-    k.cyl('NestAsh', R * .82, .5, (x, 1.1, z), color=ROCK_D, mat='Slate')
-    k.cyl('NestGlow', R * .5, .2, (x, 1.36, z), color=LAVA, mat='Neon', shadow=False, light=(LAVA, 26, 1.8), fx='embers')
-    k.cyl('NestCrust', R * .43, .2, (x, 1.42, z), color='#4a1f18', shadow=False)
-    n = 20 if big else 11
+    if big: k.cyl('NestAsh', R * .82, .5, (x, 1.1, z), color=ROCK_D, mat='Slate')
+    k.cyl('NestGlow', R * .5, .2, (x, 1.36, z), color=LAVA, mat='Neon', shadow=False, light=(LAVA, 26, 1.8), fx='embers' if big else None)
+    if big: k.cyl('NestCrust', R * .43, .2, (x, 1.42, z), color='#4a1f18', shadow=False)
+    n = 17 if big else 9
     for i in range(n):
         a = 2 * math.pi * i / n + rnd.uniform(-.08, .08); r = R * .86; y = 1.5 + .75 * (i % 2)
         k.cyl('NestBranch', rnd.uniform(.32, .5), R * (.72 if big else .9), (x + r * math.cos(a), y, z + r * math.sin(a)), axis='z',
@@ -372,7 +376,7 @@ def trebuchet(k, rnd):
         f('box', 'Counterweight', (4.4, 4.2, 4), (0, 6.6, 6.8), (8, 0, 0), color=ROCK_L, mat='Slate')
         for y in (5, 8.2): f('box', 'WeightBand', (4.8, .6, 4.4), (0, y, 6.8 + (6.6 - y) * -.14), (8, 0, 0), color=IRON, mat='Metal')
         wheel(f, (4.9, 2.6, 4.6), 2.5); wheel(f, (-5, 2.6, 4.6), 2.5); wheel(f, (5.6, 1.6, -4.4), 2.5, (0, 0, 62), broken=True)
-        k.box('Smoulder', (1.6, .5, 1.6), tuple(f.p((0, 1.6, -1.5))), color=LAVA, mat='Neon', shadow=False, fx=dict(preset='smoke', y=1) if 0 else 'smoke', light=(LAVA, 16, 1))
+        k.box('Smoulder', (1.6, .5, 1.6), tuple(f.p((0, 1.6, -1.5))), color=LAVA, mat='Neon', shadow=False, fx='smoke', light=(LAVA, 16, 1))
     k.obstacle(-108, 24, 16, 15)
     tree(k, rnd, -102, 18.6, 17, 200)
     for x, z, s in ((-114.2, 29.4, 3), (-113.6, 18.4, 2.4), (-101.6, 29.6, 2.4)): rock(k, rnd, x, z, s, s * .8, s)
@@ -403,18 +407,17 @@ def catapult(k, rnd):
 
 def clusters(k, rnd):
     # obsidian crown with purple veins and a small nest, in view of the arena centre
-    for x, z, w, h, l, yw in ((-46, 25, 3.2, 19, 7, 20), (-43, 23, 2.6, 14, -9, 60), (-48.4, 27.6, 2.4, 11, 14, 100), (-44, 28.4, 2, 8, 16, 190), (-48.6, 23, 1.9, 7, 14, 40)):
+    for x, z, w, h, l, yw in ((-46, 25, 3.2, 19, 7, 20), (-43, 23, 2.6, 14, -9, 60), (-48.4, 27.6, 2.4, 11, 14, 100), (-44, 28.4, 2, 8, 16, 190)):
         spike(k, x, z, w, h, l, yw)
     for x, z, h, yw in ((-41.4, 26, 4.6, 200), (-46.6, 21.6, 3.8, 10), (-42.8, 30, 3, 250)):
         k.corner('Amethyst', (1.3, h, 1.1), (x, h / 2 - .1, z), (8, yw, 6), color=PURPLE, mat='Neon' if h > 4 else 'Glass')
     nest(k, rnd, -38.4, 26.6, 4, ((-.7, .6, .85, 6, 210), (1.1, -.6, .7, 10, 280), (-.3, -1.6, .6, -12, 330)), big=False)
     k.obstacle(-42.5, 25.6, 16, 11)
     # obsidian reef in the south
-    for x, z, w, h, l, yw in ((-52, 115.6, 3.8, 24, 6, 200), (-48, 116.6, 3, 17, 10, 150), (-55.6, 116, 2.8, 13, 12, 250), (-49.6, 112.2, 2.2, 8, -10, 20), (-54, 112, 1.9, 6.4, -14, -20)):
+    for x, z, w, h, l, yw in ((-52, 115.6, 3.8, 24, 6, 200), (-48, 116.6, 3, 17, 10, 150), (-55.6, 116, 2.8, 13, 12, 250), (-49.6, 112.2, 2.2, 8, -10, 20)):
         spike(k, x, z, w, h, l, yw)
     k.corner('Amethyst', (1.7, 5, 1.4), (-51.4, 2.4, 111.6), (6, 20, 0), color=PURPLE, mat='Neon')
     k.corner('Amethyst', (1.2, 3.2, 1), (-46.6, 1.5, 113), (6, 80, 8), color=PURPLE, mat='Glass')
-    tree(k, rnd, -56.6, 113.4, 15, 40) if 0 else None
     k.obstacle(-52, 114.6, 12, 9.6)
 
 
@@ -424,20 +427,20 @@ def big_nest(k, rnd):
         nest(k, rnd, x, z, 7.6, ((0, .2, 1.35, 0, 20), (-3, -1.4, 1.05, 14, 75), (2.7, -2, 1.0, 12, 330), (-2, 2.9, .95, -10, 150), (2.6, 2.5, 1.1, 8, 230)))
         for i in range(5):  # tusks standing guard
             a = math.radians(18 + 72 * i); c, s = math.cos(a), math.sin(a); h = (10, 8, 11, 7.5, 9)[i]
-            chain(k, 'NestTusk', [(x + c * 7.6, .2, z + s * 7.6), (x + c * 8.4, h * .45, z + s * 8.4), (x + c * 7.6, h * .8, z + s * 7.6), (x + c * 5.6, h, z + s * 5.6)], .95, .4, BONE, tip=BONE_L)
+            chain(k, 'NestTusk', [(x + c * 7.6, .2, z + s * 7.6), (x + c * 8.4, h * .45, z + s * 8.4), (x + c * 7.6, h * .8, z + s * 7.6), (x + c * 5.6, h, z + s * 5.6)], .95, .65, BONE, tip=BONE_L)
             rock(k, rnd, x + c * 7.9, z + s * 7.9, 2.4, 1.8, 2.4)
     k.obstacle(x, z, 17, 16.8)
 
 
 def clutter(k, rnd):
-    banner(k, -17.5, 45.6, -65, 17, 5.4, 8.5, 2); banner(k, -17.5, 78.4, -115, 17, 5.4, 8.5, -2)
-    banner(k, -90, 14.4, -160, 14, lean=5); banner(k, -58, 13.6, 170, 15, lean=-4)
-    banner(k, -124, 52, 90 + 180, 15); banner(k, -79, 122, 0, 15, lean=4); banner(k, -18, 116, -30, 14, lean=-5)
-    for q in ((-55, 38, 30, 12), (-57, 36.6, 80, -16), (-24, 44, 200, 14), (-68, 116, 10, 18), (-93, 45, 140, -12), (-38, 80.6, 60, 15), (-122, 40, 20, 10)): sword(k, *q, s=1.15)
-    for q in ((-53, 36, 20), (-90, 43, 60), (-36.4, 82, 0), (-21, 83, 40), (-66, 118, 10), (-120, 112, 0)): shield(k, *q)
-    for q in ((-75, 30, 7, 25), (-71, 33, 4.5, -40), (-92, 66, 6, 70), (-84, 57, 5, -15), (-41, 106, 5, 30), (-126, 88, 7, 80), (-104, 116, 6, 15), (-126, 24, 6, 50)): loose_bone(k, *q)
+    banner(k, -17.5, 45.6, -65, 17, 5.4, 8.5); banner(k, -17.5, 78.4, -115, 17, 5.4, 8.5)
+    banner(k, -90, 14.4, -160, 14.6, lean=1.5); banner(k, -58, 13.6, 170, 15, lean=-1.5)
+    banner(k, -124, 52, 270, 15)
+    for q in ((-55, 38, 10, 10), (-24, 44, 190, 9), (-68, 116, 5, 10), (-93, 45, 100, -8), (-38, 80.6, 82, 9)): sword(k, *q)
+    for q in ((-53, 36, 20), (-90, 43, 60), (-36.4, 82, 0), (-66, 118, 10)): shield(k, *q)
+    for q in ((-75, 30, 7, 25), (-71, 33, 4.5, -40), (-92, 66, 6, 70), (-41, 106, 5, 30), (-126, 88, 7, 80)): loose_bone(k, *q)
     crack(k, [(-60, 62), (-68, 60.4), (-75, 63.6), (-84, 61), (-93, 63), (-101, 60.6)], .6)
-    crack(k, [(-84, 34), (-78, 38), (-69, 37), (-62, 41)], .55, .16); crack(k, [(-98, 118), (-90, 114), (-80, 116.6), (-72, 113)], .55, .16)
+    crack(k, [(-84, 34), (-78, 38), (-69, 37), (-62, 41)], .55, .16)
     k.box('RibEmber', (.9, .2, .9), (-86, .33, 61.4), color=GOLD, mat='Neon', shadow=False, light=(LAVA, 30, 1.5), fx='embers')
 
 

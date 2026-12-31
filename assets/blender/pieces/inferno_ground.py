@@ -3,7 +3,7 @@ import math, random
 from mathutils import Matrix, Vector
 
 LAVA, YEL, DEEP, PURPLE = '#ff6a1a', '#ffb52e', '#d8400f', '#a24dff'
-ROCK, ROCK2, ROCK3 = '#3a3844', '#4b4855', '#625c68'          # basalt, dark to light
+ROCK, ROCK2, ROCK3 = '#4a4753', '#5b5764', '#726b77'          # basalt, dark to light
 SLAB = ('#85797c', '#93868a', '#786d72', '#9c8e8e')            # road stone
 WALL, TRIM, IRON, BLOOD = '#6a3a38', '#a08a88', '#29272f', '#9c2a22'
 FAR = ('#46292f', '#543236', '#633a3a')                        # distance: warmer and flatter
@@ -59,12 +59,12 @@ def strip(k, name, a, b, n, w, th, color, mat='Neon', lift=0):
     k.box(name, (w, th, (b - a).length + w * .35), tuple((a + b) / 2 + Y * lift), rot=euler(X, Y, Z), color=color, mat=mat, shadow=False)
 
 
-def spike(k, name, x, y, z, w, h, color, mat='Slate', yaw=0):
-    """Four sided pyramid from corner wedges."""
+def spike(k, name, x, y, z, w, h, color, mat='Slate', yaw=0, jag=(1, 1, 1, 1)):
+    """Four sided pyramid from corner wedges; jag scales the height of each quarter."""
     for i in range(4):
-        a = math.radians(yaw + 90 * i); q = w / 4
+        a = math.radians(yaw + 90 * i); q = w / 4; H = h * jag[i]
         # the peak is at local (+q, -q), so the wedge centre sits at (-q, +q)
-        k.corner(name, (w / 2, h, w / 2), (x - q * math.cos(a) + q * math.sin(a), y + h / 2, z + q * math.sin(a) + q * math.cos(a)),
+        k.corner(name, (w / 2, H, w / 2), (x - q * math.cos(a) + q * math.sin(a), y + H / 2, z + q * math.sin(a) + q * math.cos(a)),
                  rot=(0, yaw + 90 * i, 0), color=color, mat=mat, shadow=False)
 
 
@@ -79,7 +79,7 @@ def roads(k, R):
             f('RoadBed', 81, 0, 106, 20, .05, base)
             for e in (-1, 1):
                 f('RoadCurb', 81.7, e * 9.55, 104.6, .9, .28, '#8a716a')
-            n, L = 9, 104 / 9
+            n, L = 8, 104 / 8
             for i in range(n):
                 c = 30.2 + L * (i + .5)
                 cut = R.choice((-3.2, 0, 3.2))
@@ -95,7 +95,7 @@ def roads(k, R):
                 x, z, a, b = (along, s * across, l, w) if ax == 'x' else (s * across, along, w, l)
                 flat(k, name, x, z, a, b, top, c, mat)
             f('RingBed', 0, 140, half * 2, 12, .06, base)
-            n = 14 if ax == 'x' else 12; L = 2 * half / n
+            n = 12 if ax == 'x' else 11; L = 2 * half / n
             for i in range(n):
                 f('RingSlab', -half + L * (i + .5), 140 + R.uniform(-.25, .25), L - .6, 10.6, R.choice((.12, .15, .18)), R.choice(SLAB[:3]))
                 if i % 4 == 2:
@@ -147,7 +147,7 @@ def ground(k, R):
             flat(k, 'LavaCrack', mx, mz, w * .62, L + .3, .1 + (i % 2) * .012, LAVA if i % 2 else DEEP, 'Neon', yaw)
             x, z, a, w = nx, nz, a + R.choice((-1, 1)) * R.uniform(20, 48), w * .82
     # ash drifts and scorch marks beside the roads
-    for i in range(12):
+    for i in range(8):
         s, ax, u = R.choice((-1, 1)), i % 2, R.choice((-1, 1)) * R.uniform(36, 128)
         v = s * R.uniform(12.5, 14.5)
         x, z = (v, u) if ax else (u, v)
@@ -185,7 +185,7 @@ def border(k, R):
 
 
 def columns(k, R, B, at, th, e, u0, u1):
-    n = 5 if u1 - u0 < 30 else 7; w = (u1 - u0) / n; hs = [10, 16, 20, 13, 8] if n == 5 else [9, 15, 11, 18, 20, 14, 8]
+    n = 5 if u1 - u0 < 30 else 6; w = (u1 - u0) / n; hs = [10, 16, 20, 13, 8] if n == 5 else [9, 15, 12, 20, 17, 9]
     if R.random() < .5: hs.reverse()
     for i in range(n):
         h = hs[i] + R.uniform(-1.5, 1.5); d = 148.7 + (i % 2) * .7
@@ -266,8 +266,8 @@ def volcano(k, R):
     # lava streams run down the ridges between the facets
     def stream(i, j0, j1, w):
         for j in range(j0, j1, -1):
-            p, q = ring[j][i], ring[j - 1][i]
-            n = Vector((p.x - cx, 30, (p.z - cz) * 3)).normalized()
+            p, q = ring[j][i], ring[j - 1][i].lerp(ring[j][i], 0 if j > 1 else .03)
+            n = (q - p).cross(ring[j - 1][i + 1] - ring[j - 1][i - 1]).normalized()     # mean of the two facets
             strip(k, 'LavaCrust', p, q, n, w * 2.1, 2.2, '#2a191b', 'Slate')
             strip(k, 'LavaStream', p, q, n, w, 2.4, LAVA if j > 1 else DEEP, lift=.8)
             w *= 1.35
@@ -300,10 +300,10 @@ def skyline(k, R):
         T('TowerDoorGlow', (4, 7, .6), w * .2, y + h * .2, w * .75, DEEP, 'Neon')
     # rock spires, tall and thin, in pairs
     for x, z, h, w in ((-168, -20, 44, 17), (-222, 12, 74, 26), (172, 14, 48, 18), (226, -8, 80, 28), (200, 110, 66, 26),
-                       (0, 176, 38, 20), (26, 222, 66, 28), (-150, 190, 62, 26), (150, 186, 56, 24)):
-        spike(k, 'Spire', x, 5, z, w, h, FAR[int(h) % 3], yaw=R.uniform(0, 90))
+                       (0, 176, 38, 20), (-150, 190, 62, 26), (150, 186, 56, 24)):
+        spike(k, 'Spire', x, 5, z, w, h, FAR[int(h) % 3], yaw=R.uniform(0, 360), jag=R.sample((1, .82, .62, .42), 4))
     # floating rocks
-    for x, z, y, s in ((-172, 26, 58, 9), (178, -36, 64, 10), (-36, 178, 62, 9), (120, 172, 52, 8), (-128, -172, 74, 10), (146, -170, 80, 11)):
+    for x, z, y, s in ((-172, 26, 58, 9), (178, -36, 64, 10), (-36, 178, 62, 9), (120, 172, 52, 8), (146, -170, 80, 11)):
         yaw = R.uniform(0, 90)
         k.box('FloatingRock', (s, s * .4, s), (x, y, z), rot=(0, yaw, 0), color=FAR[2], mat='Slate', shadow=False)
         k.box('FloatingRock', (s * .62, s * .7, s * .62), (x, y - s * .4, z), rot=(0, yaw + 30, 0), color=FAR[1], mat='Slate', shadow=False)

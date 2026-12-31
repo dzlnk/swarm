@@ -41,21 +41,20 @@ class Frame:
         a = w / math.sqrt(2)
         return s.box(n, (a, a, t), p, (0, 0, 45), **q)
 
-    def lancet(s, x, y, w, h, z=0, color=LAVA, full=True):
+    def lancet(s, x, y, w, h, z=0, color=LAVA, full=True, light=None):
         """Pointed glowing window, sill at y, straight part h high. full adds mullions and a sill."""
         s.box('WinFrame', (w + 1.1, h + .5, .7), (x, y + h / 2 - .25, z + .1), color=TRIM, mat='Slate', shadow=False)
         s.diamond('WinArch', w + 1.7, .66, (x, y + h, z + .1), color=TRIM, mat='Slate', shadow=False)
-        s.box('WinGlow', (w, h, .2), (x, y + h / 2, z + .42), color=color, mat='Neon', shadow=False)
+        s.box('WinGlow', (w, h, .2), (x, y + h / 2, z + .42), color=color, mat='Neon', shadow=False, light=light)
         s.diamond('WinGlow', w, .18, (x, y + h, z + .42), color=color, mat='Neon', shadow=False)
         if full:
             s.box('Mullion', (.28, h + w * .45, .3), (x, y + h / 2 + w * .2, z + .5), color=DARK, shadow=False)
             s.box('Mullion', (w, .26, .26), (x, y + h * .55, z + .5), color=DARK, shadow=False)
             s.box('Sill', (w + 1.9, .5, 1.1), (x, y - .5, z + .3), color=EDGE, mat='Slate', shadow=False)
 
-    def spike(s, w, h, p, color=ROOF):
-        """Cheap pinnacle tip: two stacked thinning blades."""
-        x, y, z = p
-        s.box('Spike', (w * .62, h, w * .62), (x, y + h / 2, z), (0, 45, 0), color=color, mat='Slate', shadow=False)
+    def spike(s, w, h, p, a=1, b=-1, color=ROOF):
+        """One part fang: base centre p, the peak stands above the (a, b) corner."""
+        s.corner('Spike', (w, h, w), (p[0], p[1] + h / 2, p[2]), (0, {(1, -1): 0, (-1, -1): 90, (-1, 1): 180, (1, 1): 270}[a, b], 0), color=color, mat='Slate', shadow=False)
 
     def buttress(s, x, h, z=0, w=2.2, foot=True):
         s.box('Buttress', (w, h, 1.5), (x, h / 2, z + .7), color=ROCK2, mat='Slate')
@@ -65,16 +64,14 @@ class Frame:
     def banner(s, x, y, w, h, z=0):
         """Dark red banner hanging down from y, with an original horned emblem."""
         s.box('BannerRod', (w + 1.4, .4, .4), (x, y, z + .75), color=GOLD, mat='Metal', shadow=False)
-        s.box('BannerEdge', (w + .5, h, .14), (x, y - h / 2, z + .6), color=RED2, mat='Fabric', shadow=False)
-        s.box('Banner', (w - .3, h + .1, .14), (x, y - h / 2 - .05, z + .7), color=RED, mat='Fabric', shadow=False)
-        s.diamond('BannerTip', w + .5, .13, (x, y - h, z + .6), color=RED2, mat='Fabric', shadow=False)
-        s.diamond('BannerTip', w - .3, .13, (x, y - h, z + .7), color=RED, mat='Fabric', shadow=False)
+        s.box('Banner', (w, h + .1, .14), (x, y - h / 2 - .05, z + .7), color=RED, mat='Fabric', shadow=False)
+        s.diamond('BannerTip', w, .13, (x, y - h, z + .7), color=RED, mat='Fabric', shadow=False)
         e = y - h * .5
         s.diamond('Emblem', w * .42, .12, (x, e, z + .8), color=YEL, shadow=False)
         for m in (-1, 1):
             s.beam('EmblemHorn', (x + m * w * .13, e + w * .1, z + .8), (x + m * w * .3, e + w * .5, z + .8), w * .1, .12, color=YEL, shadow=False)
 
-    def parapet(s, x0, x1, y, z=0, t=1.4, step=4.8):
+    def parapet(s, x0, x1, y, z=0, t=1.4, step=7.4):
         """Cornice and spiked battlement."""
         n = max(1, round((x1 - x0) / step)); st = (x1 - x0) / n
         s.box('Cornice', (x1 - x0, .9, t + 1), (((x0 + x1) / 2), y + .45, z), color=EDGE, mat='Slate')
@@ -82,7 +79,7 @@ class Frame:
         for i in range(n):
             s.diamond('Merlon', st * .8, t * .7, (x0 + st * (i + .5), y + 2.5, z), color=TRIM, mat='Slate')
 
-    def arch(s, half, spring, apex, top, t, spikes=True, gems=(1,)):
+    def arch(s, half, spring, apex, top, t, gems=(1,)):
         """Pointed gate arch in the XY plane; only the part above the opening."""
         mx, my = half * .7, spring + (apex - spring) * .56
         for m in (-1, 1):
@@ -90,16 +87,13 @@ class Frame:
             s.wedge('Spandrel', (t, apex - my, mx), (m * mx / 2, (apex + my) / 2, 0), (0, 90 * m, 180), color=ROCK, mat='Slate')
             s.box('Spandrel', (half - mx, apex - my, t), (m * (half + mx) / 2, (apex + my) / 2, 0), color=ROCK, mat='Slate')
             for (a, b), (c, d) in (((half - .1, spring - .2), (mx, my)), ((mx, my), (0, apex))):
-                s.beam('Rib', (m * a, b, 0), (m * c, d, 0), t + 1.3, 1, over=.6, color=EDGE, mat='Slate')
+                s.beam('Rib', (m * a, b, 0), (m * c, d, 0), t + 1.3, 1, over=1, color=EDGE, mat='Slate')
         s.box('Lintel', (half * 2, top - apex, t - .1), (0, (top + apex) / 2, 0), color=ROCK, mat='Slate')
         for f in gems:
             s.diamond('Keystone', 3, .5, (0, apex + 1, f * (t / 2 + .55)), color=DARK, shadow=False)
             s.diamond('KeyGem', 1.5, .3, (0, apex + 1, f * (t / 2 + .8)), color=PUR, mat='Neon', shadow=False)
-        if spikes:
-            n = 5
-            for i in range(n):
-                x = (i - (n - 1) / 2) * half * 2 / (n + 1); e = apex - (apex - my) * abs(x) / mx if abs(x) < mx else my
-                s.box('Portcullis', (.5, 4, .5), (x, e - 1.2, 0), (0, 45, 0), color=IRON, mat='Metal', shadow=False)
+        for m in (-1, 1):
+            s.box('Jamb', (1.1, spring, t + 1.2), (m * (half - .2), spring / 2, 0), color=TRIM, mat='Slate')
 
     def chain(s, p, q, sag, n):
         pt = lambda t: tuple(a + (b - a) * t for a, b in zip(p, q))
@@ -108,9 +102,7 @@ class Frame:
             s.beam('Chain', P[i], P[i + 1], .95, .32, roll=90 * (i % 2), over=.35, color=IRON, mat='Metal', shadow=False)
 
     def brazier(s, x, z, lit=False, y=0):
-        s.box('BrazierFoot', (2.6, .6, 2.6), (x, y + .3, z), color=EDGE, mat='Slate')
-        s.box('BrazierStem', (1, 3, 1), (x, y + 2, z), (0, 45, 0), color=IRON, mat='Metal')
-        s.cyl('BrazierBowl', 1.1, .7, (x, y + 3.5, z), color=IRON, mat='Metal')
+        s.box('BrazierStem', (1.2, 3.8, 1.2), (x, y + 1.9, z), (0, 45, 0), color=IRON, mat='Metal')
         s.cyl('BrazierBowl', 1.7, .9, (x, y + 4.2, z), color=DARK, mat='Metal')
         s.cyl('BrazierCoals', 1.4, .2, (x, y + 4.68, z), color=LAVA, mat='Neon', shadow=False, light=('#ff8a3a', 26, 2.2) if lit else None, fx='fire' if lit else None)
         s.pyramid('Flame', 1.7, 2.4, (x, y + 4.7, z), color=YEL if not lit else LAVA, mat='Neon', shadow=False)
@@ -141,16 +133,14 @@ def tower(k, x, z, w, h, spire, low=(), high=(), ly=10, hy=22, ww=2.2, wh=5, pin
     """Square tower with corner piers, crown and steep spire. low, high: yaws that get a detailed / a simple window."""
     f = Frame(k, x, z)
     f.box('TowerFoot', (w + 1.6, 3, w + 1.6), (0, 1.5, 0), color=TRIM, mat='Slate')
-    f.box('TowerFoot2', (w + 1, .8, w + 1), (0, 3.4, 0), color=EDGE, mat='Slate')
     f.box('Tower', (w, h, w), (0, h / 2, 0), color=ROCK, mat='Slate')
     c = w / 2 - .6
     for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        f.box('TowerPier', (1.9, h - 3.8, 1.9), (a * c, h / 2 + 1.7, b * c), color=ROCK2, mat='Slate')
+        f.box('TowerPier', (1.9, h - 3, 1.9), (a * c, h / 2 + 1.3, b * c), color=ROCK2, mat='Slate')
         if pins:
             f.box('Pinnacle', (1.7, 6, 1.7), (a * (c + 1.2), h + 4, b * (c + 1.2)), color=TRIM, mat='Slate')
-            f.spike(1.7, 4, (a * (c + 1.2), h + 7, b * (c + 1.2)))
+            f.spike(2.3, 6, (a * (c + 1.2), h + 7, b * (c + 1.2)), a, b)
     f.box('TowerBelt', (w + 1, .8, w + 1), (0, h * .56, 0), color=EDGE, mat='Slate')
-    f.box('Crown', (w + 1.6, 1.2, w + 1.6), (0, h - .4, 0), color=EDGE, mat='Slate')
     f.box('Crown', (w + 3, 2.6, w + 3), (0, h + 1.5, 0), color=ROCK2, mat='Slate')
     for yaw in (0, 90, 180, 270):
         g = Frame(k, x, z, yaw)
@@ -217,16 +207,15 @@ def build(k):
     b.diamond('GableGem', 1.9, .5, (0, 43.5, .8), color=LAVA, mat='Neon', shadow=False)
     n.banner(-14.6, 22, 4.4, 11, .1)
     n.lancet(14.5, 6, 2.2, 6, .1)
-    n.lancet(14.5, 19, 1.8, 3.5, .1, full=False)
     back = Frame(k, -80, -116, 180)                            # north lane side
-    for x in (-15, -5, 5, 15):
+    for x in (-7, 7):
         back.buttress(x, 15, foot=False)
-    for x in (-10, 0, 10):
+    for x in (-13, 0):
         back.lancet(x, 7, 2, 5.5, .1, full=False)
     back.parapet(-18, 18, 27, -.4)
     e = Frame(k, -62, -107, 90)
-    e.lancet(0, 7, 2.6, 7, .1); e.buttress(-6.4, 17, -.3); e.parapet(-9, 9, 27, -.4)
-    tower(k, -108.4, -108, 18, 38, 23, (180, 270), (0, 90), 10, 30.5, 2.6, 6)
+    e.lancet(0, 7, 2.6, 7, .1); e.parapet(-9, 9, 27, -.4)
+    tower(k, -108.4, -108, 18, 38, 23, (), (0, 90), 10, 30.5, 2.6, 6)
 
     # ---------------------------------------------------------------- west wing, vaulted west gate below it
     O(-119, -99, -82, -52)
@@ -240,12 +229,14 @@ def build(k):
     for x in (-5.2, 5.8):
         w.lancet(x, 6, 2.4, 6.5, .1)
     ww = Frame(k, -117, -67, -90)
-    for x in (-8, 0, 8):
+    for x in (-9, 9):
         ww.buttress(x, 18, -.4, foot=False)
-    ww.lancet(-4, 7, 2.2, 6, .1, full=False); ww.lancet(4, 7, 2.2, 6, .1, full=False); ww.parapet(-31, 14, 27, -.4)
+    ww.lancet(0, 7, 2.6, 6.5, .1, full=False)
+    Frame(k, -117.4, -108, -90).lancet(0, 7, 3, 7, 0, full=False, light=('#ff8a3a', 30, 2.2))
+    ww.parapet(-31, 14, 27, -.4)
     k.box('Bridge', (15, 4.4, 17), (-109, 24.8, -90), color=ROCK2, mat='Slate')
     for x, yaw in ((-101.5, 90), (-116.5, -90)):
-        Frame(k, x, -89.8, yaw).arch(7.7, 11, 20, 27, 2, spikes=False)
+        Frame(k, x, -89.8, yaw).arch(7.7, 11, 20, 27, 2, gems=(1,) if yaw > 0 else ())
     for m in (-1, 1):
         k.wedge('WestRoof', (43, 12, 7), (-109 + m * 3.5, 33, -76), (0, -90 * m, 0), color=ROOF, mat='Slate')
 
@@ -275,7 +266,7 @@ def build(k):
 
     # ---------------------------------------------------------------- south wall: tower, main gate, breach, corner tower
     O(-119, -96, -52, -39); O(-97, -88, -51, -36); O(-70, -61, -51, -36)
-    tower(k, -112, -46, 11.5, 27, 17, (0, 270), (0, 270), 7, 19.5, 2.2, 6)
+    tower(k, -112, -46, 11.5, 27, 17, (0, 270), (0,), 7, 19.5, 2.2, 6)
     s = wall(k, -101, -46, 0, -5.2, 5, 17)
     s.banner(0, 14, 3.6, 7, 2)
     for x in (-92.5, -65.5):
@@ -283,27 +274,26 @@ def build(k):
         g = Frame(k, x, -46.5)
         g.box('Plinth', (6.4, 4, 5.2), (0, 2, 7), color=TRIM, mat='Slate')
         g.box('PlinthTop', (7, .7, 5.8), (0, 4.2, 7), color=EDGE, mat='Slate')
-        g.box('PlinthRune', (3, .3, .12), (0, 2.4, 9.63), color=LAVA, mat='Neon', shadow=False)
-        g.diamond('PlinthRune', 1.6, .14, (0, 2.4, 9.63), color=LAVA, mat='Neon', shadow=False)
+        g.diamond('PlinthRune', 2, .14, (0, 2.4, 9.63), color=LAVA, mat='Neon', shadow=False)
         Frame(k, x, -39.3, 0, 4.55, 1.0).gargoyle()
         Frame(k, x, -46.5, 180).banner(0, 21, 3.4, 9, 3.5)
     Frame(k, -79, -46.5).arch(9.7, 12, 23, 27, 4)
     Frame(k, -79, -46.5).parapet(-9.6, 9.6, 27, 0, 4)
-    Frame(k, -79, -46.5).chain((-9.6, 21, 3.4), (9.6, 21, 3.4), 3.4, 12)
+    Frame(k, -79, -46.5).chain((-9.6, 21, 3.4), (9.6, 21, 3.4), 3.4, 9)
 
     O(-46, -32, -45, -31)
     tower(k, -39, -38, 12, 31, 20, (0, 90, 270), (0, 90), 8, 22, 2.4, 6)
 
     # ---------------------------------------------------------------- east wall, north-east tower and gate
     O(-46, -32, -105, -91); O(-42, -36, -91, -61)
-    tower(k, -39, -98, 12, 29, 18, (90, 180), (90,), 8, 21, 2.4, 6)
+    tower(k, -39, -98, 12, 29, 18, (90,), (90,), 8, 21, 2.4, 6)
     v = wall(k, -39, -76, 90, -8.5, 15.5, 18, broken=-1)
     for x in (-4.5, 3.5, 11.5):
         v.lancet(x, 5.5, 1.9, 4, 2)
     for x in (-.5, 7.5):
-        v.box('Pilaster', (1.5, 18, 5), (x, 9, 0), color=ROCK2, mat='Slate')
+        v.box('Pilaster', (1.5, 17.9, 5.4), (x, 9, 0), color=ROCK2, mat='Slate')
     vb = Frame(k, -39, -76, -90)
-    vb.banner(-11.5, 15, 3.4, 8, 2); vb.banner(-3.5, 15, 3.4, 8, 2); vb.banner(4.5, 15, 3.4, 8, 2)
+    vb.banner(-11.5, 15, 3.8, 8, 2); vb.banner(4.5, 15, 3.8, 8, 2)
     a = Frame(k, -53.5, -98)
     a.arch(7.6, 11, 20.5, 24, 4); a.parapet(-7.6, 7.6, 24, 0, 4)
 
@@ -316,22 +306,20 @@ def build(k):
         for i in range(n + 1):
             p = -L / 2 + L * i / n
             f.box('FencePost', (2.2, 6.6, 2.4), (p, 3.3, 0), color=ROCK, mat='Slate')
-            f.box('FenceCap', (2.8, .6, 3), (p, 6.8, 0), color=EDGE, mat='Slate')
-            f.spike(2.6, 2.8, (p, 7, 0), TRIM)
+            f.spike(2.5, 3.2, (p, 6.6, 0), 1, 1, EDGE)
             if i < n:
-                m = 6
+                m = 5
                 for j in range(1, m):
                     f.box('FenceBar', (.32, 5.6 + (j % 2) * .8, .32), (p + L / n * j / m, 3.6, 0), (0, 45, 0), color=IRON, mat='Metal', shadow=False)
-    fence(-11.8, -84, 90, 26, 3); O(-13.2, -10.2, -98.4, -69.6)
-    fence(-90, -11.8, 0, 26, 3); O(-104.4, -75.6, -13.2, -10.2)
+    fence(-12.2, -84, 90, 26, 3); O(-13.5, -10.9, -98.4, -69.6)
+    fence(-90, -12.2, 0, 26, 3); O(-104.4, -75.6, -13.5, -10.9)
 
     # ---------------------------------------------------------------- ruined chapel wall at the north edge
-    O(-44, -20, -133.6, -129.4)
-    r = Frame(k, -32, -131.6)
+    O(-44, -20, -131.4, -127.4)
+    r = Frame(k, -32, -129.4)
     r.box('RuinFoot', (23.6, 1.6, 3.6), (0, .8, 0), color=TRIM, mat='Slate')
     for i, (x, h) in enumerate(((-10.6, 15), (-3.6, 22), (3.6, 24), (10.6, 10))):
         r.box('RuinPier', (2.2, h, 2.6), (x, h / 2, 0), color=ROCK, mat='Slate')
-        r.box('RuinFoot', (2.9, 3, 3.4), (x, 1.5, 0), color=EDGE, mat='Slate')
         r.wedge('RuinTop', (2.6, 2.4, 2.2), (x, h + 1.2, 0), (0, (90, -90, 90, -90)[i], 0), color=TRIM, mat='Slate')
     for x, h, sides in ((-7.1, 9, (1, -1)), (0, 14, (1, -1)), (7.1, 7, (-1,))):
         r.box('RuinSill', (4.8, 3.4, 1.8), (x, 2.6, 0), color=ROCK2, mat='Slate')
@@ -340,9 +328,9 @@ def build(k):
         r.box('RuinMullion', (.5, h - 2, .8), (x, (h + 6) / 2, 0), color=TRIM, mat='Slate')
 
     # ---------------------------------------------------------------- free braziers
-    for x, z, lit in ((-34.5, -28.6, True), (-29.6, -98, True), (-112, -36.6, True)):
+    for x, z, lit in ((-34.5, -28.6, True), (-29.6, -98, True)):
         k_ = Frame(k, x, z); k_.brazier(0, 0, lit)
-    O(-37, -32, -31, -27); O(-32, -28, -100, -96); O(-114, -110, -39, -35)
+    O(-37, -32, -31, -27); O(-32, -28, -100, -96)
 
     # ---------------------------------------------------------------- floors
     k.box('CourtFloor', (54, .12, 47), (-72.5, .06, -73.4), color='#332a30', mat='Slate', shadow=False)
@@ -353,8 +341,8 @@ def build(k):
             k.box('CourtSlab', (10.2, .1, 11.1), (x, .13 + (i + j) % 2 * .02, z), color=R.choice(('#44383f', '#4c3f45', '#3d3238')), mat='Slate', shadow=False)
     k.box('CarpetEdge', (8, .1, 46), (-79, .17, -62), color=GOLD, mat='Fabric', shadow=False)
     k.box('Carpet', (7, .1, 46.4), (-79, .21, -62), color=RED2, mat='Fabric', shadow=False)
-    for z in (-44, -56, -68, -80):
+    for z in (-46, -61, -76):
         k.box('CarpetMark', (3, .1, 3), (-79, .25, z), (0, 45, 0), color=RED, mat='Fabric', shadow=False)
-    rubble(k, R, -62, -46, -52, -40, 7)
-    rubble(k, R, -44, -34, -61, -46, 6)
-    rubble(k, R, -44, -20, -128, -123, 4)
+    rubble(k, R, -62, -46, -52, -40, 4)
+    rubble(k, R, -44, -34, -61, -46, 3)
+    rubble(k, R, -44, -20, -126.5, -121, 2)

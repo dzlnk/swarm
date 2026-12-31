@@ -83,8 +83,8 @@ def road(s, R):
             L = R.uniform(14, 20)
             s.box('RoadEdge', (1.1, .7, L), e * 9.35, .3, r + L / 2, color=R.choice((SLATE2, SLATE)), mat='Slate', shadow=False)
             r += L + R.uniform(8, 13)
-    for _ in range(2):
-        r = R.uniform(42, 126); u = R.uniform(-5, 5); rad = R.uniform(2.6, 4)
+    for j in range(2):
+        r = (R.uniform(42, 62), R.uniform(100, 126))[j]; u = R.uniform(-5, 5); rad = R.uniform(2.6, 4)
         s.cyl('IceSheet', rad, .3, u, .05, r, color=ICE2, mat='Ice', shadow=False)
         s.cyl('IceSheet', rad * .72, .3, u + .5, .09, r + .6, color=ICE, mat='Ice', shadow=False)
         s.flat('Crack', .22, rad * 1.5, u, r, .28, SNOW, yaw=R.uniform(0, 180))
@@ -102,13 +102,13 @@ def ring(s, R, full):
         u = -108 + i * 72 + R.uniform(-9, 9); w = R.uniform(4, 7)
         s.flat('Flagstone', w, R.uniform(3, 4.6), u, 140 + R.uniform(-2.5, 2.5), .18, R.choice((SLATE, '#7d8fa5')), 'Slate', R.uniform(-8, 8))
     # drifts blown against the wall, low enough to walk over
-    for i in range(4):
-        u = (-112, -52, 48, 106)[i] + R.uniform(-6, 6)
+    for i in range(3):
+        u = (-108, 48, 106)[i] + R.uniform(-6, 6)
         s.wedge('Drift', (R.uniform(15, 26), R.uniform(.9, 1.4), R.uniform(3, 4.4)), u, .5, 144.3, rot=(0, 180, 0), color=SNOW, mat='Sand', shadow=False)
 
 
 def circle(k):
-    """Boss arena: flat rings of stone and ice, twelve runes, a six pointed star."""
+    """Boss arena: flat rings of stone and ice, twelve runes, an eight pointed star."""
     for rad, top, c, m in ((30, .1, SLATE3, 'Slate'), (29.2, .14, '#8496ab', 'Slate'), (25.4, .18, SLATE3, 'Slate'), (24.9, .22, ICE3, 'Ice'),
                            (19.4, .26, SLATE3, 'Slate'), (18.9, .3, '#93a5b9', 'Slate'), (8.6, .41, SLATE3, 'Slate'), (8.1, .45, ICE2, 'Ice')):
         k.cyl('RitualDisc', rad, .4, (0, top - .2, 0), color=c, mat=m, shadow=False)
@@ -123,12 +123,12 @@ def circle(k):
         f('Rune', .4, 3, 22.2, b, .28, CYAN, 'Neon')
         v = i % 4
         f('Rune', .4, 1.9, 22.2 + (.7, -.7, .8, 0)[v], b, .31, CYAN, 'Neon', (.6, -.6, 0, .75)[v], (45, 45, 90, -40)[v])
-    # star: two triangles inscribed in the inner disc
-    for i in range(6):
-        a = math.radians(60 * i + 30)
-        f('Star', 31, .7, 9.05, a, .36 + .03 * (i % 2), DEEP, 'SmoothPlastic')
-    for i in range(6):
-        f('Ember', .9, .9, 17.4, math.radians(60 * i), .46, CYAN, 'Neon', yaw=45)
+    # star: two squares inscribed in the inner disc
+    for i in range(8):
+        a = math.radians(45 * i)
+        f('Star', 25.6, .7, 12.5, a, .36 + .03 * (i % 2), DEEP, 'SmoothPlastic')
+    for i in range(8):
+        f('Ember', .9, .9, 15.6, math.radians(45 * i + 22.5), .46, CYAN, 'Neon', yaw=45)
     k.cyl('RitualCore', 3.4, .4, (0, .29, 0), color=SLATE3, mat='Slate', shadow=False)
     k.box('RitualHeart', (2.6, .3, 2.6), (0, .39, 0), rot=(0, 45, 0), color=CYAN, mat='Neon', shadow=False, light=(CYAN, 26, 1.2))
 
@@ -137,45 +137,45 @@ def circle(k):
 def border(s, R, i):
     order = ('ice', 'palisade', 'rock', 'palisade', 'rock', 'ice'), ('rock', 'ice', 'palisade', 'ice', 'palisade', 'rock')
     for j, t in enumerate(order[i % 2]):
-        u = (-119, -77, -35, 35, 77, 119)[j]
+        u = (-124, -80, -36, 36, 80, 124)[j]
         dict(ice=ice_wall, palisade=palisade, rock=rock_wall)[t](s, R, u)
 
 
 def ice_wall(s, R, u):
-    s.box('WallBase', (42, 3, 4), u, 1.5, 148, color=SLATE2, mat='Slate')
+    s.box('WallBase', (44, 3, 4), u, 1.5, 148, color=SLATE2, mat='Slate')
     for j in range(3):
         h = R.uniform(11.5, 15)
-        s.box('IceBlock', (11.6, h, 3), u - 14 + 14 * j, 3 + h / 2, 148.2 + R.uniform(-.3, .3), color=(ICE, ICE2, '#8cc6e8')[j], mat='Ice')
-        s.box('IceSnow', (12.2, 1, 3.8), u - 14 + 14 * j, 3.4 + h, 148.2, color=SNOW, mat='Sand')
+        s.box('IceBlock', (12.4, h, 3), u - 14.7 + 14.7 * j, 3 + h / 2, 148.2 + R.uniform(-.3, .3), color=(ICE, ICE2, '#8cc6e8')[j], mat='Ice')
+        s.box('IceSnow', (12.8, 1, 3.8), u - 14.7 + 14.7 * j, 3.4 + h, 148.2, color=SNOW, mat='Sand')
     for j in (-1, 1):
-        s.box('WallPier', (3, 17, 4.6), u + 7 * j, 8.5, 147.9, color=SLATE, mat='Slate')
-        s.box('PierCap', (4, 1.2, 5.4), u + 7 * j, 17.4, 147.9, color=SNOW, mat='Sand')
+        s.box('WallPier', (3, 17, 4.6), u + 7.35 * j, 8.5, 147.9, color=SLATE, mat='Slate')
+        s.box('PierCap', (4, 1.2, 5.4), u + 7.35 * j, 17.4, 147.9, color=SNOW, mat='Sand')
     for j, y in ((-1, 9), (1, 7.5)):
         s.box('IceShine', (.9, R.uniform(7, 10), .2), u + 14 * j + R.uniform(-3, 3), y, 146.5, rot=(0, 0, 32), color='#d9f3fc', shadow=False)
     s.box('IceGlow', (.4, 7, .3), u + R.uniform(-3, 3), 8, 146.3, rot=(0, 0, 14), color=CYAN, mat='Neon', shadow=False)
 
 
 def palisade(s, R, u):
-    s.box('PalisadeWall', (42, 11, 1.4), u, 5.5, 148.4, color=WOOD, mat='Plastic', tex='planks')
+    s.box('PalisadeWall', (44, 11, 1.4), u, 5.5, 148.4, color=WOOD, mat='Plastic', tex='planks')
     for j in range(5):
-        h, x = R.uniform(12.5, 16), u - 17 + 8.5 * j
+        h, x = R.uniform(12.5, 16), u - 18 + 9 * j
         s.cyl('PalisadeLog', 1.35, h, x, h / 2, 147.4, color=(WOOD2, '#5b4738')[j % 2], mat='Wood')
         s.cyl('LogSnow', 1.5, .8, x, h + .3, 147.4, color=SNOW, mat='Sand', shadow=False)
     for y in (3.2, 8.8):
-        s.box('PalisadeBeam', (42, 1, .7), u, y, 145.9, color='#7c6250', mat='Wood')
-    s.box('PalisadeSnow', (41.6, .9, 2.2), u, 11.3, 148.6, color=SNOW, mat='Sand')
-    s.box('Lantern', (1, 1.5, 1), u + 3.5 * R.choice((-1, 1)), 7, 145.9, color=WARM, mat='Neon', shadow=False)
+        s.box('PalisadeBeam', (44, 1, .7), u, y, 145.9, color='#7c6250', mat='Wood')
+    s.box('PalisadeSnow', (43.8, .9, 2.2), u, 11.3, 148.6, color=SNOW, mat='Sand')
+    s.box('Lantern', (1, 1.5, 1), u + 4.5 * R.choice((-1, 1)), 7, 145.9, color=WARM, mat='Neon', shadow=False)
 
 
 def rock_wall(s, R, u):
     for j in range(4):
         w, h = R.uniform(12, 15), R.uniform(11, 18.5)
-        x = u - 15.6 + 10.4 * j
+        x = u - 16 + 10.7 * j
         s.box('Rock', (w, h, 4.4), x, h / 2 - .3, 148.6, rot=(0, R.uniform(-6, 6), 0), color=(SLATE, SLATE2, '#788a9f')[j % 3], mat='Slate')
         s.box('RockSnow', (w * .94, 1.1, 4.6), x, h, 148.5, rot=(0, R.uniform(-4, 4), 0), color=SNOW, mat='Sand')
-        if j == 2: continue
+        if j % 2: continue
         f = R.uniform(.45, .7)
-        s.wedge('RockFoot', (w * .7, h * f, 1.8), x + R.uniform(-1, 1), h * f / 2, 145.9, rot=(0, 180 + R.uniform(-5, 5), 0), color=(SLATE2, SLATE3)[j % 2], mat='Slate')
+        s.wedge('RockFoot', (w * .7, h * f, 1.8), x + R.uniform(-1, 1), h * f / 2, 145.9, rot=(0, 180 + R.uniform(-5, 5), 0), color=('#8c9eb3', SNOW2)[j // 2], mat=('Slate', 'Sand')[j // 2])
 
 
 def gate(s, R, n):
@@ -237,16 +237,18 @@ def mountains(k, R):
             h = R.uniform(84, 122) if abs(u) > 80 else R.uniform(66, 84)
             x, _, z = s.p(u, 0, R.uniform(205, 212))
             peak(side, x, z, h, R.uniform(38, 48), True)
+    peak('W', -207, 4, 124, 46, True, .5)  # the great peak at the end of the west road
     # near range
     for side in 'NESW':
         s = Side(k, side)
         for i, u in enumerate((-112, -62, 88)):
+            if u == -62 and side in 'NE': continue  # hidden by the castle and the waterfall
             x, _, z = s.p(u + R.uniform(-9, 9), 0, R.uniform(176, 182))
             peak(side, x, z, R.uniform(40, 60), R.uniform(24, 31), False, .36 if i % 2 else 0)
     # pines right behind the wall
     for side in 'NESW':
         s = Side(k, side)
-        for u in (-94, -45, 47, 60):
+        for u in (-94, -45, 53):
             u += R.uniform(-4, 4); h = R.uniform(27, 38); r = R.uniform(155, 160)
             for t, (y, hh, w) in enumerate(((h * .2, h * .5, 6.5), (h * .5, h * .5, 4.6))):
                 for e in (0, 180):  # gable of two wedges: a triangle seen from the arena
@@ -280,10 +282,12 @@ def castle(s):
 def waterfall(s, R):
     """Giant frozen waterfall at the end of the east road."""
     B = lambda n, sz, u, y, r, c, m='Slate', **kw: s.box(n, sz, u, y, r, color=c, mat=m, shadow=False, **kw)
-    B('FallCliff', (92, 88, 30), 0, 43, 208, SLATE2)
+    B('FallCliff', (76, 88, 30), 0, 43, 208, SLATE2)
     for e, h, w in ((-1, 98, 24), (1, 92, 28)):
-        B('FallShoulder', (w, h, 40), e * 42, h / 2 - 1, 203, SLATE, rot=(0, 6 * e, 0))
-        B('FallShoulderSnow', (w + 2, 4, 42), e * 42, h, 203, SNOW, 'Sand', rot=(0, 6 * e, 0))
+        B('FallShoulder', (12, h, 40), e * 36, h / 2 - 1, 203, SLATE, rot=(0, 6 * e, 0))
+        B('FallShoulderSnow', (14, 4, 42), e * 36, h, 203, SNOW, 'Sand', rot=(0, 6 * e, 0))
+        for g, hh, rr, c in ((w, h * .88, 204, '#788ba1'), (w * .8, h * .55, 196, SLATE2)):  # flanks fall away from the ice
+            s.wedge('FallFlank', (34, hh, g), e * (41 + g / 2), hh / 2 - 1, rr, rot=(0, -90 * e, 0), color=c, mat='Slate', shadow=False)
         for v, rr, hh, ww in ((36, 184, h * .72, 17), (50, 182, h * .5, 19)):
             x, _, z = s.p(e * v, 0, rr)
             pyramid(s.k, 'FallRock', x, z, -1, (24, 20, ww, ww), hh, (SLATE, SLATE2), 'Slate', 5 * e, front='E')
@@ -324,16 +328,19 @@ def harbour(s, R):
 
 
 def aurora(k):
-    for a0, a1, rad, y, c, c2 in ((-60, -12, 178, 112, '#58f0c8', CYAN), (100, 150, 176, 110, CYAN, '#7f9dff'), (205, 262, 180, 113, '#58f0c8', '#7f9dff')):
-        N = 8; pts = []
+    """Two thin ribbons; every piece is tilted so that its ends meet the next one."""
+    for a0, a1, y, amp, h, c, c2 in ((-74, -14, 101, 6, 9, '#58f0c8', CYAN), (192, 256, 98, 7, 10, CYAN, '#7f9dff')):
+        N, pts = 10, []
         for i in range(N + 1):
-            t = i / N; a = math.radians(a0 + (a1 - a0) * t); q = rad + 9 * math.sin(t * 9)
-            pts.append((math.sin(a) * q, -math.cos(a) * q))
+            t = i / N; a = math.radians(a0 + (a1 - a0) * t); q = 226 + 8 * math.sin(t * 8)
+            pts.append((math.sin(a) * q, y + amp * math.sin(t * 7) + 8 * t, -math.cos(a) * q))
         for i in range(N):
-            (x0, z0), (x1, z1) = pts[i], pts[i + 1]
-            h = (13, 20, 25, 28, 26, 28, 21, 13)[i]
-            k.box('Aurora', (math.hypot(x1 - x0, z1 - z0) + .1, h, .3), ((x0 + x1) / 2, y + 2 * math.sin(i), (z0 + z1) / 2),
-                  rot=(0, -math.degrees(math.atan2(z1 - z0, x1 - x0)), 0), color=c if i % 4 < 2 else c2, mat='Neon', alpha=.78, shadow=False)
+            (x0, y0, z0), (x1, y1, z1) = pts[i], pts[i + 1]
+            L = math.hypot(x1 - x0, z1 - z0)
+            k.box('Aurora', (math.hypot(L, y1 - y0) + .6, h * (.45 + math.sin(math.pi * (i + .5) / N) * .6), .3),
+                  ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+                  rot=(0, -math.degrees(math.atan2(z1 - z0, x1 - x0)), math.degrees(math.atan2(y1 - y0, L))),
+                  color=c if i < N * .5 else c2, mat='Neon', alpha=.8, shadow=False)
 
 
 def spawns(k):

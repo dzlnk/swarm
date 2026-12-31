@@ -60,7 +60,11 @@ def build(k):
         """Chisel-tipped crystal; pos is the middle of its foot."""
         g = f.at(*pos, rot); t = w * 1.3
         g.box('Crystal', (w, h - t, w), (0, (h - t) / 2, 0), c, mat='Glass', alpha=alpha)
-        g.wedge('CrystalTip', (w, t, w), (0, h - t / 2, 0), c, (0, rnd.choice((0, 90, 180, 270)), 0), mat='Glass', alpha=alpha)
+        if w >= 4:
+            for s in (-1, 1):
+                g.wedge('CrystalTip', (w, w * 1.3, w / 2), (s * w / 4, h - w * .65, 0), c, (0, -90 * s, 0), mat='Glass', alpha=alpha)
+        else:
+            g.wedge('CrystalTip', (w, t, w), (0, h - t / 2, 0), c, (0, rnd.choice((90, 180, 270)), 0), mat='Glass', alpha=alpha)
 
     def shard(f, w, h, pos, rot, c=CRY, **kw):
         f.corner('Shard', (w, h, w), pos, c, rot, mat='Glass', alpha=.1, **NS, **kw)
@@ -74,24 +78,22 @@ def build(k):
         """Snow bank whose tall side is at local -v, sloping to +v."""
         f.wedge('SnowDrift', (w, h, d), (u, h / 2, v), SNOW, (0, 180 + yaw, 0), **NS)
 
-    def banner(f, u, y, v, w=3.4, h=8):
-        f.cyl('BannerRod', .2, w + 1.2, (u, y, v + .45), GOLD, axis='x', **NS)
+    def banner(f, u, y, v, w=3.4, h=8, star=True):
+        if star: f.cyl('BannerRod', .2, w + 1.2, (u, y, v + .45), GOLD, axis='x', **NS)
         f.box('BannerTrim', (w + .5, h, .16), (u, y - h / 2, v + .4), PALE, mat='Fabric', **NS)
         f.box('Banner', (w - .3, h - .1, .16), (u, y - h / 2, v + .52), DEEP, mat='Fabric', **NS)
         q = w * .7071
         f.box('BannerTail', (q, q, .12), (u, y - h, v + .46), DEEP, (0, 0, 45), mat='Fabric', **NS)
-        for a in (30, 150):
-            f.box('BannerCrest', (w * .55, .3, .14), (u, y - h * .45, v + .62), CYAN, (0, 0, a), **NS)
-        f.box('BannerCrest', (.3, w * .55, .14), (u, y - h * .45, v + .62), CYAN, **NS)
+        for i in range(3 if star else 0):
+            f.box('BannerCrest', (w * .55, .3, .14 + .04 * i), (u, y - h * .45, v + .62), CYAN, (0, 0, 30 + 60 * i), **NS)
+        if not star:
+            f.box('BannerCrest', (w * .3, w * .3, .14), (u, y - h * .45, v + .62), CYAN, (0, 0, 45), **NS)
 
     def window(f, u, y, v, w=1.6, h=4, lit=False):
         f.box('WindowFrame', (w + .9, h + .9, .5), (u, y, v), SLATE, **NS)
         f.box('Window', (w, h, .2), (u, y, v + .2), WARM if lit else NAVY, mat='Neon' if lit else 'SmoothPlastic', **NS)
-        if lit:
-            f.box('WindowSill', (w + 1.6, .5, 1), (u, y - h / 2 - .5, v + .1), SNOW, **NS)
 
     def brazier(f, u, v, y=0, light=False):
-        f.cyl('BrazierFoot', .9, .5, (u, y + .25, v), DARK, mat='Metal')
         f.cyl('BrazierStem', .35, 3, (u, y + 1.8, v), DARK, mat='Metal')
         f.cyl('BrazierBowl', 1.3, .9, (u, y + 3.6, v), SLATE, mat='Metal')
         f.cyl('BrazierCoals', 1.05, .3, (u, y + 4.05, v), CYAN, mat='Neon', **NS,
@@ -114,7 +116,7 @@ def build(k):
         f.box('WallBand', (L + .1, .7, 4.7), (m, h - 4.2, 0), PALE)
         f.box('WallCornice', (L + .3, 1, 5.3), (m, h + .5, 0), SLATE)
         f.box('WallSnow', (L + .1, .4, 4.9), (m, h + 1.15, 0), SNOW, **NS)
-        n = max(1, round(L / 6.6))
+        n = max(1, round(L / 7.2))
         for i in range(n):
             u = a + L * (i + .5) / n
             if rnd.random() < .12:
@@ -131,7 +133,7 @@ def build(k):
             for s in (1, -1):
                 g = f.at(u, 0, 0, (0, 0 if s > 0 else 180, 0))
                 d = deco[(i * 2 + (s < 0)) % len(deco)] if deco else 'w'
-                if d == 'b': banner(g, 0, h - 1, 2.35, 3, 6)
+                if d == 'b': banner(g, 0, h - 4.6, 1.9, 3, 5.2, False)
                 elif d == 'w': window(g, 0, 6.2, 2.05, 1.4, 3.6)
                 elif d == 'l': window(g, 0, 6.2, 2.05, 1.4, 3.6, True)
                 if d == 'w': icicles(g, -3, 3, h, 2.4, 1)
@@ -145,11 +147,10 @@ def build(k):
             f.box('BrokenSnow', (w - .1, .5, 4.3), (u0 + w * (j + .5), h + .2, 0), SNOW, **NS)
         e = u0 if hs[0] < hs[-1] else u1
         f.box('Rubble', (2, 1.3, 2.4), (e, .6, 3.4), ICE2, (0, 25, 8), **NS)
-        f.box('Rubble', (1.7, 1.1, 1.6), (e, .5, -3.6), ICE, (0, 50, 8), **NS)
 
     # ---- towers ----------------------------------------------------------------------------------------------------
     def round_tower(x, z, r, h, roof=None, face=0, win=3):
-        f = F(x, z, face); N = 10 if r > 8 else 8
+        f = F(x, z, face); N = 8
         f.obs(0, 0, 2 * r, 2 * r) if face % 90 == 0 else k.obstacle(x, z, 2 * r, 2 * r)
         f.cyl('TowerPlinth', r + .5, 3, (0, 1.5, 0), SLATE, **T)
         f.cyl('TowerPlinthTrim', r + .8, .6, (0, 3.2, 0), PALE)
@@ -160,6 +161,7 @@ def build(k):
         f.cyl('TowerCorbel', r + .3, 1.2, (0, h - .6, 0), MID, **NS)
         for i in range(N):
             a = 360 * i / N; g = f.at(0, 0, 0, (0, a, 0))
+            if r < 5: continue
             if roof or i % 3:
                 g.box('TowerMerlon', (2.4 * r / 7, 2.6, 1.3), (0, h + 2.7, r + .1), ICE2)
                 if not roof: g.box('MerlonSnow', (2.6 * r / 7, .4, 1.5), (0, h + 4.2, r + .1), SNOW, **NS)
@@ -172,10 +174,10 @@ def build(k):
             for y in (0, 45)[:1 + (r > 5)]:
                 pyr(f, 'TowerRoof', w, roof - y / 45 * .6, (0, h + 4, 0), DEEP if y else NAVY, y)
             f.cyl('RoofEave', r - .3, .6, (0, h + 4.1, 0), SNOW, **NS)
-            pyr(f, 'RoofSnow', w * .42, roof * .42, (0, h + 4.2 + roof * .62, 0), SNOW, 22, **NS)
+            if r > 5: pyr(f, 'RoofSnow', w * .42, roof * .42, (0, h + 4.2 + roof * .62, 0), SNOW, 22, **NS)
         else:  # broken open, crystals grow out
-            for i in range(4):
-                a = 90 * i + 20
+            for i in range(3):
+                a = 120 * i + 20
                 crystal(f.at(0, 0, 0, (0, a, 0)), 2.6 + i % 2, 8 + 3 * (i % 3), (0, h, 1.6), (18, 0, 0))
         return f
 
@@ -193,8 +195,8 @@ def build(k):
             for b in (-1, 1):
                 f.box('TowerMerlon', (2.4, 2.6, 2.4), (a * (w / 2 - .4), h + 2.9, b * (w / 2 - .4)), ICE2)
         if roof:
-            f.box('RoofDrum', (w - 1.6, 2.4, w - 1.6), (0, h + 2.6, 0), ICE)
-            pyr(f, 'TowerRoof', w + .4, roof, (0, h + 3.7, 0), DEEP)
+            if w > 9: f.box('RoofDrum', (w - 1.6, 2.4, w - 1.6), (0, h + 2.6, 0), ICE)
+            pyr(f, 'TowerRoof', w + .4, roof, (0, h + (3.7 if w > 9 else 1.8), 0), DEEP)
             if w > 9: pyr(f, 'RoofSnow', (w + .4) * .42, roof * .42, (0, h + 3.7 + roof * .62, 0), SNOW, **NS)
         if slit:
             for a in (0, 180):
@@ -214,7 +216,6 @@ def build(k):
         g.wedge('KnightCape', (3.4, 8, 1.6), (0, 6.6, -1.6), DEEP, (0, 0, 0), mat='Fabric')
         g.box('KnightHelm', (1.6, 1.9, 1.7), (0, 12, 0), PALE)
         g.box('KnightVisor', (1.2, .3, .1), (0, 12.1, .88), CYAN, mat='Neon', **NS)
-        g.wedge('KnightCrest', (.35, 1.4, 2.2), (0, 13.6, -.1), DEEP, (0, 180, 0))
         g.box('KnightBlade', (.8, 5.4, .3), (0, 5.2, 1.7), STEEL, mat='Metal')
         g.box('KnightGuard', (2.6, .4, .5), (0, 8, 1.7), GOLD, mat='Metal')
 
@@ -227,7 +228,7 @@ def build(k):
             banner(g, 0, 15, 3.85, 3.6, 7)
             lantern(f, s * 7.2, 7, 3.8)
             f.box('GateJamb', (1.2, 11, 5.4), (s * 7.9, 5.5, 0), SLATE)
-            f.wedge('GateArch', (5, 3.4, 5), (s * 5, 11.9, 0), MID, (180, 90 * s, 0))
+            f.wedge('GateArch', (5, 3.4, 5), (s * 5, 11.9, 0), MID, (180, -90 * s, 0))
             if statues:
                 knight(f, s * 11.6, 6.6)
                 f.obs(s * 11.6, 6.6, 5, 4.8)
@@ -235,12 +236,12 @@ def build(k):
         f.box('GateBand', (16.2, .8, 5.7), (0, 13.9, 0), PALE)
         f.box('GateCornice', (16.2, 1, 6), (0, 18.6, 0), SLATE)
         f.box('GateSnow', (16, .4, 5.5), (0, 19.2, 0), SNOW, **NS)
-        for u in (-4.5, 0, 4.5):
+        for u in (-3.2, 3.2):
             f.box('Merlon', (2.6, 2.4, 4.4), (u, 20.4, 0), ICE2)
-        f.box('GateCrestPlate', (3.6, 3.6, 5.7), (0, 16.4, 0), DEEP, (0, 0, 45))
+        f.box('GateCrestPlate', (3.6, 3.6, 5.7), (0, 16.9, 0), DEEP, (0, 0, 45))
         for a in (0, 60, 120):
-            f.box('GateCrest', (3.2, .34, 6), (0, 16.4, 0), CYAN, (0, 0, a), mat='Neon', **NS)
-        icicles(f, -7.5, 7.5, 13.6, 2.5, 6)
+            f.box('GateCrest', (3.2, .34, 6 + a / 900), (0, 16.9, 0), CYAN, (0, 0, a), mat='Neon', **NS)
+        icicles(f, -7, 7, 13.6, 2.5, 4)
 
     # ---- floor -----------------------------------------------------------------------------------------------------
     S = dict(mat='Plastic', tex='tiles', shadow=False)
@@ -259,11 +260,11 @@ def build(k):
     gate(E, light=True); gate(So)
     wall(E, 16.2, 39, deco='wbbl'); wall(E, -37, -16.2, deco='bwlb')      # u = -(z + 78)
     wall(So, -39, -16.2, deco='wbbw'); wall(So, 16.2, 37, deco='bwwb')
-    wall(W, -32, -11.5, deco='-wbb'); stub(W, 11, 17, (12.5, 8.5, 5)); stub(W, 33, 36, (6, 10.5))
+    wall(W, -32, -11.5, deco='-w-b'); stub(W, 11, 17, (12.5, 8.5, 5)); stub(W, 33, 36, (6, 10.5))
     wall(N, 13, 19, deco='-l'); stub(N, -18.5, -13, (6, 11.5))
     round_tower(-37, -37, 6.4, 24, face=45)
     round_tower(-121, -36.6, 6.6, 34, 15, face=135)
-    round_tower(-117.5, -117.5, 11, 46, 19, face=45, win=3)
+    f = round_tower(-117.5, -117.5, 11, 46, 19, face=45, win=3); banner(f, 0, 27, 10.4, 4.6, 13)
     round_tower(-101, -122, 4.6, 40, 13, face=0, win=2)
     f = F(-37, -121, 0); f.obs(0, 0, 11.6, 11.6); square_tower(f, 11, 32, 14)
     banner(f, 0, 22, 5.35, 4.4, 11); banner(f.at(0, 0, 0, (0, 90, 0)), 0, 22, 5.35, 4.4, 11)
@@ -285,11 +286,11 @@ def build(k):
         g.box('SwordGem', (1.7, 1.7, .5), (0, 26.6, s * 1.6), CYAN, (0, 0, 45), mat='Neon', **NS)
     g.box('SwordCollar', (4.2, 3, 2.9), (0, 26.6, 0), GOLD, mat='Metal')
     g.cyl('SwordGrip', .95, 9, (0, 32, 0), NAVY)
-    for y in (29.6, 32, 34.4):
+    for y in (30.4, 33.6):
         g.cyl('SwordGripRing', 1.15, .5, (0, y, 0), GOLD, mat='Metal', **NS)
     k.ball('SwordPommel', 1.9, tuple(g.at(0, 37.6, 0).o), color=DEEP)
-    for i in range(9):
-        a = 40 * i + 8; big = i % 3
+    for i in range(8):
+        a = 45 * i + 8; big = i % 3
         crystal(F(CX, CZ, a), 2.7 - .4 * big, (12, 8.5, 6)[big], (0, 1.6, 2.6 + .8 * big), (14 + 11 * big, 0, 0), (CRY, PALE, CYAN)[big], .2)
     k.box('SwordLight', (1, 1, 1), (CX, 5, CZ), color=CYAN, alpha=1, shadow=False, light=(CYAN, 34, 2), fx='sparkle')
 
@@ -301,7 +302,6 @@ def build(k):
     for s in (-1, 1):
         g = f.at(s * 11.2, 0, -.6)
         g.box('ApsePillar', (3.6, 31, 5.4), (0, 15.5, 0), MID)
-        g.box('ApsePillarBand', (4.1, .8, 5.9), (0, 12, 0), PALE)
         g.box('ApsePillarCap', (4.6, 1.2, 6.4), (0, 31.4, 0), SLATE)
         pyr(g, 'ApseSpire', 4.2, 9, (0, 32, 0), DEEP)
         f.wedge('ApseGable', (4, 10, 9.6), (s * 4.8, 35, -1.8), ICE, (0, -90 * s, 0))
@@ -311,18 +311,17 @@ def build(k):
         f.box('ThroneArm', (1.1, 1.8, 4), (s * 2.5, 5.7, 3.2), SLATE)
         f.box('ThroneArmCap', (1.4, .4, 4.4), (s * 2.5, 6.8, 3.2), PALE)
         for j, (u, h) in enumerate(((2.3, 5), (3.6, 3.4))):
-            shard(f, 1.5, h + 4, (s * u, 11 + h / 2, 1.6), (0, 180 if s < 0 else 90, 0))
+            shard(f, 1.9, h + 10.2, (s * u, 7.9 + h / 2, 1.5), (0, 180 if s < 0 else 90, 0))
     f.cyl('RoseFrame', 5, .8, (0, 23, .4), SLATE, axis='z')
     f.cyl('RoseRim', 4.5, .8, (0, 23, .5), PALE, axis='z')
     f.cyl('RoseGlass', 4, .8, (0, 23, .6), DEEP, axis='z', mat='Glass')
     for a in (0, 45, 90, 135):
-        f.box('RoseTracery', (8, .4, .3), (0, 23, 1.1), PALE, (0, 0, a), **NS)
+        f.box('RoseTracery', (8, .4, .3 + a / 900), (0, 23, 1.1), PALE, (0, 0, a), **NS)
     f.cyl('RoseHeart', 1.2, .5, (0, 23, 1.2), CYAN, axis='z', mat='Neon', **NS)
     for i, (w, d) in enumerate(((17, 9), (13.6, 7.4), (10.4, 5.8))):
         f.box('ThroneStep', (w, 1, d), (0, .5 + i, 1.4 + d / 2), (SLATE, PALE, MID)[i], **(T if i != 1 else {}))
     f.box('ThroneCarpet', (3.6, .1, 5.7), (0, 3.06, 4.3), DEEP, mat='Fabric', **NS)
     f.box('ThroneSeat', (4.2, 1.8, 4), (0, 3.9, 3.2), DARK)
-    f.box('ThroneCushion', (3.7, .4, 3.6), (0, 5, 3.4), DEEP, mat='Fabric')
     f.box('ThroneBack', (5.4, 11, 1.4), (0, 8.5, 1.2), SLATE)
     f.box('ThronePanel', (3.4, 8, .4), (0, 8.8, 2), CRY, mat='Glass', alpha=.1)
     pyr(f, 'ThroneCrown', 3.6, 6, (0, 14, 1.2), CRY, 45, mat='Glass', alpha=.1)
@@ -331,7 +330,7 @@ def build(k):
     f = F(-122, CZ, 90)
     f.obs(0, 0, 23, 11)
     for u, v, w, h, rx, rz in ((0, -1, 5.5, 33, 10, -4), (-5, 0, 4.4, 25, 12, 16), (5, 0, 4.2, 22, 14, -18), (-8, 1, 3.2, 15, 16, 28), (8.2, 1, 3, 13, 18, -30),
-                               (-2.4, 2.4, 3, 14, 27, 7), (3, 2.6, 2.6, 11, 30, -9), (0, -2.6, 4, 20, -18, 3), (-6, 3.2, 1.8, 7, 34, 14), (6.2, 2.8, 1.8, 6, 30, -14)):
+                               (-2.4, 2.4, 3, 14, 27, 7), (3.4, 2.6, 2.6, 10, 28, -9), (0, -2.6, 4, 20, -18, 3), ):
         crystal(f, w, h, (u, 0, v), (rx, 0, rz), rnd.choice((CRY, CYAN, PALE)), .12)
     for i in range(4):
         f.box('BurstBrick', (3, 2.2, 2.6), (-9 + 6 * i, .9, 4 + (i % 2) * .5), (ICE, SLATE)[i % 2], (rnd.uniform(-15, 15), rnd.uniform(0, 80), 12), **T)
@@ -347,13 +346,13 @@ def build(k):
     f.cyl('FountainColumn', .9, 5, (0, 5, 0), MID)
     f.cyl('FountainBowl', 2.5, .8, (0, 7.4, 0), SLATE)
     f.cyl('FountainBowlIce', 2.2, .3, (0, 7.75, 0), CRY, mat='Ice')
-    for i in range(8):
-        g = f.at(0, 0, 0, (0, 45 * i, 0)); h = 3.6 + (i % 3) * .5
+    for i in range(6):
+        g = f.at(0, 0, 0, (0, 60 * i, 0)); h = 3.6 + (i % 3) * .5
         g.corner('FrozenWater', (1.3, h, 1.3), (0, 7.6 - h / 2, 2.35), CRY, (180, 45, 0), mat='Glass', alpha=.15, **NS)
-    crystal(f, 1.6, 5.5, (0, 7.8, 0), (0, 20, 0)); crystal(f, 1.1, 3.6, (.7, 7.8, .5), (14, 0, -20), PALE)
+    crystal(f, 1.6, 5.5, (0, 7.8, 0), (0, 20, 0))
 
     # ---- small ground detail: drifts, shards ------------------------------------------------------------------------
-    for x, z, y in ((-28.6, -56, 90), (-28.6, -100, 90), (-55, -28.8, 0), (-101, -28.8, 0), (-46, -39.8, 180), (-39.8, -47, 270)):
+    for x, z, y in ((-28.6, -56, 90), (-55, -28.8, 0), (-46, -39.8, 180)):
         g = F(x, z, y)
         for j in range(2):
             h = rnd.uniform(1.6, 3)

@@ -3,13 +3,13 @@ import math, random
 from swarmkit import rot_matrix
 from mathutils import Vector
 
-ROCK, ROCK2, ROCK3 = '#565058', '#6c6268', '#443e46'          # basalt, lighter basalt, dark basalt
+ROCK, ROCK2, ROCK3 = '#625a62', '#7a6e74', '#4e464e'          # basalt, lighter basalt, dark basalt
 STONE, TRIM, DARK = '#75676b', '#a08a86', '#4c4147'           # temple blocks, ledges, recesses
 RED, RED2 = '#93332a', '#6a2521'
 LAVA, HOT, GOLD = '#d8480c', '#ff8a1f', '#ffc23a'
 CRUST, CRUST2 = '#3a2c30', '#52393a'
 IRON, IRON2 = '#3d383f', '#77696b'
-PURPLE, PURPLE2, LILAC = '#7a3fd0', '#5c2ca6', '#c79aff'
+PURPLE, PURPLE2, LILAC = '#8a4ae6', '#6e38c4', '#c79aff'
 
 
 def euler(R):
@@ -71,7 +71,7 @@ def build(k):
         """Basalt column with a worn lighter cap."""
         c = c or rnd.choice((ROCK, ROCK, ROCK2, ROCK3)); yaw = U(0, 22)
         k.cyl('Basalt', r, h, (x, h / 2, z), rot=(0, yaw, 0), color=c, mat='Slate')
-        if h > 6:
+        if h > 9:
             k.cyl('BasaltCap', r * .86, .35, (x, h + .1, z), rot=(0, yaw, 0), color='#8a7d82', mat='Slate', shadow=False)
 
     def cage(x, z, yaw, h=13, reach=5.5, crystal_in=False):
@@ -81,10 +81,9 @@ def build(k):
         f.box('Post', (.9, h, .9), (0, h / 2, 0), color=IRON, mat='Metal')
         f.box('Arm', (.7, .7, reach + 2), (0, h - .3, reach / 2), color=IRON, mat='Metal')
         f.box('Brace', (.5, .5, 4), (0, h - 1.9, 1.5), (-45, 0, 0), color=IRON2, mat='Metal', shadow=False)
-        f.corner('PostSpike', (.9, 1.6, .9), (0, h + .8, 0), color=IRON2, mat='Metal', shadow=False)
         top = h - 2.4
-        for i in range(3):
-            f.box('Chain', (.42, .7, .14), (0, h - .95 - .55 * i, reach), (0, 90 * (i % 2), 0), color=IRON2, mat='Metal', shadow=False)
+        for i in range(2):
+            f.box('Chain', (.42, .95, .14), (0, h - 1.05 - .75 * i, reach), (0, 90 * (i % 2), 0), color=IRON2, mat='Metal', shadow=False)
         f.cyl('CageRoof', .7, .5, (0, top + .1, reach), color=RED, mat='Metal', shadow=False)
         f.cyl('CageRoof', 1.6, .4, (0, top - .3, reach), color=IRON, mat='Metal')
         for i in range(6):
@@ -125,7 +124,7 @@ def build(k):
                 sx, sz, yaw = (w - 8) / nx * U(.62, .82), (d - 8) / nz * U(.62, .82), U(-25, 25)
                 k.box('CrustEdge', (sx + .7, .1, sz + .7), (px, .92, pz), (0, yaw, 0), color=HOT, mat='Neon', shadow=False)
                 k.box('Crust', (sx, .3, sz), (px, .98 + .01 * a, pz), (0, yaw, 0), color=CRUST, mat='Slate', shadow=False)
-                if (a + b) % 2: k.box('Crust', (sx * .75, .3, sz * .8), (px + U(-.6, .6), 1.09 + .01 * b, pz + U(-.6, .6)), (0, yaw + U(25, 50), 0), color=CRUST2, mat='Slate', shadow=False)
+                if (a + b) % 3 == 1: k.box('Crust', (sx * .75, .3, sz * .8), (px + U(-.6, .6), 1.09 + .01 * b, pz + U(-.6, .6)), (0, yaw + U(25, 50), 0), color=CRUST2, mat='Slate', shadow=False)
         # rim: rock wedges round the outline, tall side to the lava
         pts, rim, r = [], [], R
         def arc(ax, az, a0):
@@ -151,9 +150,9 @@ def build(k):
                 k.wedge('Rim', (L + 1.0, h, t), (mx + ix * t / 2, h / 2 - .02, mz + iz * t / 2), (U(-3, 3), yaw + U(-5, 5), U(-4, 4)),
                         color=rnd.choice((ROCK, ROCK, ROCK2, ROCK3)), mat='Slate')
                 rim.append((mx + ix * 1.9, mz + iz * 1.9, yaw))
-        for x, z, yaw in rim[1::4]:                           # boulders break the rim line
+        for x, z, yaw in rim[1::5]:                           # boulders break the rim line
             s = U(1.8, 2.5)
-            k.box('Boulder', (s * 1.3, s * 1.9, s), (x, s * .75, z), (U(-14, 14), yaw + U(20, 60), U(-14, 14)), color=rnd.choice((ROCK, ROCK3)), mat='Slate')
+            k.corner('Boulder', (s * 1.7, s * 2.3, s * 1.6), (x, s * 1.0, z), (U(-14, 14), yaw + U(20, 60), U(-14, 14)), color=rnd.choice((ROCK, ROCK3)), mat='Slate')
         # parapets of the bridge sides
         for s in bridge:
             sx, sz = dict(e=(1, 0), w=(-1, 0), n=(0, -1), s=(0, 1))[s]
@@ -201,15 +200,15 @@ def build(k):
             column(x + sx * (1.5 + 2 * i), z + sz * (1.5 + (i % 2) * 1.2), U(1.25, 1.5), hi * (1 - .8 * i / n) * U(.88, 1.1))
         for i in range(1, m):
             column(x + sx * (1.5 + (i % 2) * 1.2), z + sz * (1.5 + 2.1 * i), U(1.2, 1.45), hi * (.8 - .7 * i / m) * U(.88, 1.1))
-    pipes(30, 64, 1, -1, 5, 4, 15)
+    pipes(30, 64, 1, -1, 5, 3, 15)
     pipes(84, 42, -1, 1, 5, 4, 14)
-    pipes(24, 110, 1, -1, 5, 5, 18)
-    pipes(120, 20, -1, 1, 5, 4, 19)
+    pipes(24, 110, 1, -1, 5, 4, 18)
+    pipes(120, 20, -1, 1, 5, 3, 19)
     pipes(120, 68, -1, -1, 4, 3, 11)
 
     cage(33, 45, 45, 13); cage(80.4, 61, 225, 14, crystal_in=True)
     cage(41.4, 87, -45, 14); cage(105, 65, 135, 12.5, 5)
-    crystals(28, 88, .8, 5); crystals(105, 24, .8, 5)
+    crystals(28, 88, .9, 4); crystals(105, 24, .9, 4)
 
     # ---------- free-standing groups ----------
     k.obstacle(77, 20.5, 10, 9)                       # crystal outcrop at the northern square
@@ -220,13 +219,12 @@ def build(k):
     for i in range(4):
         for j in range(5):
             x, z = 59.4 + 2.35 * i + (j % 2) * .5, 107.4 + 2.3 * j; e = math.hypot(x - 63.4, z - 112)
-            if e < 5.6:
+            if e < 5.1:
                 column(x, z, 1.42, max(2.4, 18 - 3.1 * e) * U(.86, 1.14))
-    k.box('LavaVein', (.5, 6, .3), (61.6, 4, 106.3), (0, 0, 8), color=HOT, mat='Neon', shadow=False)
 
-    geyser(22, 34, 1.1, 'smoke'); geyser(93, 72, 1, 'smoke'); geyser(54, 124, .9)
+    geyser(22, 34, 1.1, 'smoke'); geyser(93, 72, 1, 'smoke')
     # low rubble at the feet of rims
-    for x, z in ((27.8, 47), (29, 65.6), (52, 67), (86, 60), (85.6, 45), (45.8, 104), (22.4, 90), (100.2, 26), (100, 63), (56, 118), (70, 108), (122, 60), (70.4, 24)):
+    for x, z in ((27.8, 47), (52, 67), (86, 60), (85.6, 45), (45.8, 104), (22.4, 90), (100, 63), (70, 108), (122, 60)):
         for _ in range(1):
             s = U(.8, 1.35)
             k.box('Rubble', (s * 1.3, s * .9, s), (x + U(-1.2, 1.2), s * .35, z + U(-1.2, 1.2)), (U(-15, 15), U(0, 90), U(-15, 15)), color=rnd.choice((ROCK, ROCK2, ROCK3)), mat='Slate', shadow=False)
@@ -246,6 +244,7 @@ def build(k):
             xs = {17: (7.7, 11.6, 15.4), 13: (7.7, 11.4), 9: (7.6,)}[h]
             xs = [s * x for x in xs for s in (-1, 1)]
             if ti == 2: xs = []
+            if not front: xs = [x for x in xs if not 11 < abs(x) < 12] + ([11.4, -11.4] if ti == 1 else [])
             for x in xs:
                 f.box('Pilaster', (1.3, 3.9, .8), (x, a + 2.75, -h + .7), color=TRIM if ti == 0 else '#8d7a7a', mat='Slate', shadow=False)
             if ti < 2:
@@ -268,7 +267,7 @@ def build(k):
                 p.box('PlinthBand', (2.2, .6, 2.2), (0, 3.9, 0), color=RED, mat='Slate', shadow=False)
                 p.box('PlinthCap', (2.7, .6, 2.7), (0, 5, 0), color=TRIM, mat='Slate')
                 p.cyl('Brazier', 1.25, .9, (0, 5.7, 0), color=IRON, mat='Metal')
-                q = p.at((0, 6.1, 0)); flame(q[0], q[1], q[2], 1.25, 40 * s)
+                q = p.at((0, 6.1, 0)); flame(q[0], q[1], q[2], 1.25, 40 * s, 2)
             # lava runs from the bowl down the middle of the stairs
             f.box('Channel', (3, 1, Ls - .4), (0, 9.5, -15.3), (-sl, 0, 0), color=DARK, mat='Slate')
             f.box('LavaRun', (1.5, .3, Ls - .5), (0, 9.85, -15.6), (-sl, 0, 0), color=LAVA, mat='Neon', shadow=False)
@@ -280,7 +279,7 @@ def build(k):
     # fire bowl held by four claws; the north-west claw is broken
     for r, a, b, c in ((4, 18, 19.2, DARK), (2.4, 19, 23, STONE), (2.8, 20.6, 21.4, RED), (3.4, 22.6, 24, IRON), (4.6, 23.8, 25.4, IRON), (5.4, 25.2, 26.6, IRON), (5.8, 26.4, 27.2, TRIM)):
         k.cyl('FireBowl', r, b - a, (CX, (a + b) / 2, CZ), color=c, mat='Metal' if c == IRON else 'Slate')
-    k.cyl('FireBowlLava', 5, .3, (CX, 27.2, CZ), color=LAVA, mat='Neon', shadow=False, light=('#ff7a2a', 50, 3), fx=['fire', 'embers'])
+    k.cyl('FireBowlLava', 5, .3, (CX, 27.2, CZ), color=LAVA, mat='Neon', shadow=False, light=('#ff7a2a', 50, 3), fx=dict(preset='fire', scale=3.5))
     for i in range(7):
         a = math.radians(360 / 6 * i); d = 2.6 if i < 6 else 0; h = 13 if i == 6 else 6 + 2.4 * (i % 3)
         k.corner('BowlFlame', (2.6, h, 2.6), (CX + d * math.cos(a), 27 + h / 2, CZ + d * math.sin(a)), (0, 45 * i + 20, 0), color=(HOT, LAVA, GOLD)[i % 3] if i < 6 else HOT, mat='Neon', shadow=False)
@@ -298,7 +297,7 @@ def build(k):
         if broken:
             f.wedge('ClawBreak', (2.9, 2, 2.9), (0, y + .8, z), (-4, 180, 0), color=ROCK, mat='Slate')
         else:
-            f.wedge('ClawTip', (1.4, 6, 1.4), (0, y + 1.9, z + 1.75), (46, 0, 0), color=ROCK2, mat='Slate')
+            f.wedge('ClawTip', (1.4, 4.4, 1.4), (0, y + 1.35, z + 1.25), (46, 0, 0), color=ROCK2, mat='Slate')
     # fallen blocks on the ledges
-    for x, y, z, s in ((90, 6, 90, 2.6), (92.3, 6, 88.4, 1.7), (87.8, 6, 92.2, 1.5), (92.6, 12, 93.2, 1.8), (118, 6, 88.4, 2), (88, 6, 117.6, 2.3), (90.6, 6, 118.2, 1.5), (117.7, 6, 118, 2.4)):
+    for x, y, z, s in ((90, 6, 90, 2.6), (92.3, 6, 88.4, 1.7), (87.8, 6, 92.2, 1.5), (118, 6, 88.4, 2), (88, 6, 117.6, 2.3), (117.7, 6, 118, 2.4)):
         k.box('FallenBlock', (s * 1.4, s, s), (x, y + s * .45, z), (U(-14, 14), U(0, 90), U(-14, 14)), color=rnd.choice((STONE, TRIM, ROCK2)), mat='Slate')
