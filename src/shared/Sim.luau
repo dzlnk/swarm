@@ -120,7 +120,7 @@ function Sim.new(random: () -> number, obstacles: { Navigation.Obstacle }?)
 		gems = {} :: { Gem },
 		events = newEvents(),
 		totalXp = 0,
-		spawnBudget = 0,
+		spawnBudget = Config.StartEnemies,
 		nextBoss = 1,
 		choiceTimer = 0,
 		lastId = 0,

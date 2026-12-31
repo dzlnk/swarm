@@ -22,6 +22,7 @@ Config.Player.respawnSeconds = 20
 Config.EnemyAttackSeconds = 0.8
 Config.EnemyHpPerMinute = 0.4
 Config.EnemyDamagePerMinute = 0.12
+Config.StartEnemies = 0
 Config.SpawnPerSecond = 0.9
 Config.SpawnPerMinute = 0.4
 Config.ExtraPlayerSpawn = 0.6

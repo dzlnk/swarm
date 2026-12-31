@@ -7,7 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local OFFSET = Vector3.new(0, 50, 30)
+local OFFSET = Vector3.new(0, 37, 22)
 local FOCUS_Y = 3 -- stała wysokość, żeby skok nie bujał kamerą
 local FOLLOW_RATE = 10
 local SNAP_DISTANCE = 80
