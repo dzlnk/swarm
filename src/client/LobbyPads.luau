@@ -64,6 +64,7 @@ local currentPad: Pad? = nil
 local profile: Profile? = nil
 local Data: any = nil
 local App: any = nil
+local Audio: any = nil
 
 -- Spin i Bob --------------------------------------------------------------
 
@@ -417,7 +418,11 @@ local function enter(pad: Pad)
 		return -- wejście do areny sprawdza serwer
 	elseif pad.panel == "Daily" then
 		if Data and profile and dailyLeft() <= 0 then
-			task.spawn(Data.action, "daily")
+			task.spawn(function()
+				if Data.action("daily") and Audio then
+					Audio.play("ui_buy") -- komunikat wysyła serwer
+				end
+			end)
 		end
 	elseif App then
 		App.open(pad.panel)
@@ -514,6 +519,7 @@ function LobbyPads.start()
 	task.spawn(function()
 		App = load(client:WaitForChild("gui"):WaitForChild("App"))
 	end)
+	Audio = load(client:WaitForChild("Audio"))
 	Data = load(client:WaitForChild("Data"))
 	if Data then
 		Data.onProfile(function(new: Profile)

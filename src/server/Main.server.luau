@@ -74,6 +74,7 @@ local function onPlayerAdded(player: Player)
 		buckets[player] = nil
 		return
 	end
+	task.spawn(Economy.checkPolicy, player)
 	-- Lobby widać od razu; wejście na arenę czeka na zapis.
 	local ok, problem = xpcall(Profiles.load, debug.traceback, player)
 	if not ok then

@@ -1,9 +1,10 @@
-"""Abandoned hospital with an ambulance bay, a roof helipad and a quarantine camp in the yard."""
+"""Abandoned hospital with an ambulance bay, a crashed helicopter and a quarantine camp in the yard."""
 import math, random
 
 WALL, WALL2, TEAL, TEAL_D, CROSS = '#dcddd4', '#c4c8c0', '#4f918c', '#35645f', '#3fa564'
 TENT, TENT2 = '#e2dfcf', '#b9bfa8'
-H, HB = 15, 10  # main block, west wing
+PLINTH, WALL_B, FRAME, GLASS = '#7c8480', '#a9bdb6', '#e6e5dc', '#30505c'
+H, HB, T = 15, 10, 25  # east block, west wing, west tower
 
 
 def build(k):
@@ -21,154 +22,172 @@ def build(k):
     k.box('YardAsphalt', (36, .12, 32), (-34, .06, 54), color='asphalt', mat='Asphalt', shadow=False)
     k.box('BayAsphalt', (16, .12, 22), (-24, .06, 27), color='asphalt', mat='Asphalt', shadow=False)
     k.box('CompoundGrass', (18, .12, 14), (-61, .06, 63), color='grass', mat='Grass', shadow=False)
-    for i in range(6):
-        flat('ParkingLine', .35, 7, -50.5 + i * 3.6, 42.5, .17, 'paint')
-    flat('ParkingLine', 18.4, .35, -41.5, 38.7, .21, 'paint')
-    for i in range(5):  # keep-clear hatch in front of the bay
+    for i in range(5):
+        flat('ParkingLine', .35, 7, -50.5 + i * 4.5, 42.5, .17, 'paint')
+    flat('ParkingLine', 18.4, .35, -41.5, 38.9, .21, 'paint')
+    for i in range(4):  # keep-clear hatch in front of the bay
         flat('BayHatch', .5, 5.4, -30 + i * 2.6, 42.2, .17, 'hazard', 35)
-    for z in (39.6, 44.8):
-        flat('BayHatch', 14.4, .35, -24.4, z, .21, 'hazard')
     cross(-24.5, .18, 20.6, 5.5, .07, 'y', 'BayPaintCross')
-    for x, z, w, d, a in ((-46, 58, 7, 5, 20), (-24, 49, 6, 3.6, -15)):
+    for x, z, w, d, a in ((-46, 58, 7, 5, 20),):
         flat('Patch', w, d, x, z, .24, 'asphalt_dark', a, 'Asphalt')
-    for x, z, w, d, a in ((-49, 66, 5, 6.5, 8), (-18.4, 48, 3.6, 7, 0), (-37, 68, 5, 2.8, 5), (-18.2, 18.6, 3.6, 4, 0)):
-        flat('Weeds', w, d, x, z, .30, R.choice(('grass', 'grass_dry')), a, 'Grass')
-    for x, z in ((-50, 67), (-17.6, 49), (-17.7, 17.8)):
-        k.wedge('GrassTuft', (1.4, 1.1, .5), (x, .7, z), (0, R.uniform(0, 180), 0), 'grass', 'Grass', shadow=False)
-    for _ in range(7):
+    for x, z, w, d, a in ((-49, 66, 5, 6.5, 8), (-18.4, 48, 3.6, 7, 0), (-18.2, 18.6, 3.6, 4, 0)):
+        k.cyl('Weeds', (w + d) / 4, .08, (x, .27, z), color=R.choice(('grass', 'grass_dry')), mat='Grass', shadow=False)
+    for _ in range(3):
         flat('Paper', .9, .6, R.uniform(-50, -36), R.uniform(46, 68), .36, 'white', R.uniform(0, 180))
 
+    # ---------------------------------------------------------------- building kit
+    # A block is a glass body with a spandrel slab and a sill slab round every storey; facade() adds the
+    # piers and mullions, so every window is framed. Depths are measured from the wall plane inwards.
+    F = 5  # storey height
+
+    def block(n, x0, x1, z0, z1, floors):
+        def slab(name, y, h, o, c, mat='SmoothPlastic', **kw):
+            k.box(name, (x1 - x0 - 2 * o, h, z1 - z0 - 2 * o), ((x0 + x1) / 2, y, (z0 + z1) / 2), color=c, mat=mat, **kw)
+        slab(n, floors * F / 2, floors * F - .2, .75, GLASS)
+        for f in range(floors + 1):
+            lo, hi = max(0, f * F - .75), f * F + 1.15 if f < floors else f * F
+            slab('Spandrel' if f else 'Plinth', (lo + hi) / 2, hi - lo, .4 if f else .1, (WALL if f % 2 else WALL_B) if f else PLINTH, 'Concrete')
+            if f < floors:
+                slab('WindowSill', hi + .12, .26, .15 if f else 0, 'white', shadow=False)
+
+    def facade(face, wall, a0, a1, y0, floors, bays, panes=()):
+        """face 'n' -Z, 's' +Z, 'w' -X, 'e' +X; the wall plane is the outermost line (sills touch it)."""
+        zf, sg = face in 'ns', 1 if face in 'se' else -1
+
+        def bx(n, a, y, w, h, o, t, c, mat='SmoothPlastic', tilt=0, **kw):  # o = front of the part, behind the wall plane
+            p = wall - sg * (o + t / 2)
+            return k.box(n, (w, h, t) if zf else (t, h, w), (a, y, p) if zf else (p, y, a), ((0, 0, tilt) if zf else (tilt, 0, 0)), c, mat, **kw)
+
+        W, top = a1 - a0, y0 + floors * F
+        b = W / bays
+        for i in range(1, bays):
+            bx('Pier', a0 + b * i, (y0 + top) / 2, .9, floors * F, .22, .7, WALL2)
+        for i in range(bays):
+            bx('Mullion', a0 + b * (i + .5), (y0 + top) / 2, .3, floors * F - .5, .55, .4, FRAME, shadow=False)
+        for i, f, kind in panes:  # i = half bays from a0
+            a, y, w = a0 + b / 2 * (i + .5), y0 + f * F + 2.78, b / 2 - .35
+            if kind == 'lit':
+                bx('LitWindow', a, y, w, 3.1, .68, .1, '#d9974a', 'Neon', shadow=False, light=('window_lit', 14, 1.1) if i == 1 else None)
+            elif kind == 'blind':
+                bx('WindowBlind', a, y + .75, w, 1.6, .66, .1, '#b9b8a4', 'Fabric', shadow=False)
+            elif kind == 'curtain':
+                bx('TornCurtain', a - w * .2, y + .1, w * .5, 2.9, .5, .1, CROSS if f % 2 else '#c9c3ad', 'Fabric', tilt=5, shadow=False)
+            elif kind == 'board':
+                for q, t in ((-.75, 9), (.6, -7)):
+                    bx('WindowBoard', a, y + q, w + .9, .75, .08 if q < 0 else .12, .2, 'wood' if q < 0 else 'wood_dark', 'WoodPlanks', tilt=t)
+            else:  # broken: black hole with two shards of glass left in the frame
+                bx('BrokenPane', a, y, w, 3.1, .7, .08, '#0d1012', shadow=False)
+                h, s = (1.9, 1) if i % 2 else (2.4, -1)
+                p, q = wall - sg * .62, a + s * w * .23
+                r = (0, 90 * s, 0) if zf else (0, 0 if s > 0 else 180, 0)
+                k.wedge('GlassShard', (.08, h, w * .54), (q, y - 1.5 + h / 2, p) if zf else (p, y - 1.5 + h / 2, q), r, '#8fb4bd', 'Glass', shadow=False)
+
+    def column(x, z, h, y0=0, s=1.62):
+        k.box('CornerColumn', (s, h - y0, s), (x, (h + y0) / 2, z), color=WALL, mat='Concrete')
+
+    def crown(x0, x1, z0, z1, y):
+        """Roof slab with a light trim below it: hides the top of the facades."""
+        k.box('RoofTrim', (x1 - x0 + .2, .5, z1 - z0 + .2), ((x0 + x1) / 2, y + .2, (z0 + z1) / 2), color='white')
+        k.box('RoofCrown', (x1 - x0 + .9, 1.3, z1 - z0 + .9), ((x0 + x1) / 2, y + 1.1, (z0 + z1) / 2), color=TEAL)
+
     # ---------------------------------------------------------------- main block x -70..-32, z 16..38
-    k.box('HospitalMain', (38, H, 22), (-51, H / 2, 27), color=WALL, mat='Concrete')
-    k.box('HospitalRoof', (37, .2, 21), (-51, H + .1, 27), color='roof', mat='Concrete')
-    for z in (16.4, 37.6):
-        k.box('Parapet', (38.4, 1.3, .9), (-51, H + .55, z), color=TEAL)
-    for x in (-69.6, -32.4):
-        k.box('Parapet', (.9, 1.2, 20.4), (x, H + .5, 27), color=TEAL)
+    # west tower 5 storeys, east block 3 storeys, entrance core between them
+    block('HospitalTower', -70, -52, 16, 38, 5); block('HospitalEast', -54, -32, 16, 38, 3)
+    crown(-70, -52, 16, 38, T); crown(-52.3, -32, 16, 38, H)
+    for x, z in ((-69.25, 16.75), (-69.25, 37.25), (-52.75, 37.25)):
+        column(x, z, T)
+    for x, z in ((-32.75, 16.75), (-32.75, 37.25)):
+        column(x, z, H)
+    facade('n', 16, -68.5, -56, 0, 5, 2, ((0, 0, 'board'), (1, 1, 'broken'), (3, 2, 'lit'), (2, 1, 'blind')))
+    facade('n', 16, -46, -33.5, 0, 3, 2, ((0, 0, 'broken'), (2, 0, 'board'), (1, 1, 'curtain'), (3, 2, 'blind')))
+    facade('w', -70, 17.5, 36.5, 0, 5, 3, ((0, 0, 'board'), (3, 0, 'broken'), (4, 1, 'blind'), (1, 2, 'lit')))
+    facade('s', 38, -68.5, -53.5, 10, 3, 3, ((2, 0, 'broken'),))
+    facade('s', 38, -52, -33.5, 0, 3, 3, ((0, 0, 'board'), (2, 0, 'broken'), (1, 1, 'lit'), (4, 1, 'broken')))
+    facade('e', -32, 17.5, 36.5, 0, 3, 3, ((0, 0, 'broken'), (1, 1, 'board'), (3, 1, 'blind'), (4, 2, 'broken')))
+    facade('e', -52, 27, 36.5, H + 1.7, 1, 2)
 
-    def strips(n, x0, x1, z, sgn, ys, step=3.8):
-        for y in ys:
-            k.box('WindowStrip', (x1 - x0, 2.3, .25), ((x0 + x1) / 2, y, z + sgn * .1), color='window', mat='Glass')
-        m = round((x1 - x0) / step)
-        for i in range(m + 1):
-            k.box('WallFin', (.7, ys[-1] - ys[0] + 3.4, .5), (x0 + (x1 - x0) * i / m, (ys[0] + ys[-1]) / 2, z + sgn * .15), color=WALL2)
-
-    def strips_x(x, z0, z1, sgn, ys, step=3.8):
-        for y in ys:
-            k.box('WindowStrip', (.25, 2.3, z1 - z0), (x + sgn * .1, y, (z0 + z1) / 2), color='window', mat='Glass')
-        m = round((z1 - z0) / step)
-        for i in range(m + 1):
-            k.box('WallFin', (.5, ys[-1] - ys[0] + 3.4, .7), (x + sgn * .15, (ys[0] + ys[-1]) / 2, z0 + (z1 - z0) * i / m), color=WALL2)
-
-    Y3 = (2.9, 7.7, 12.5)
-    strips('N', -69, -58.4, 16, -1, Y3, 5.3); strips('N', -43.6, -33, 16, -1, Y3, 5.3)
-    strips('S', -51, -33, 38, 1, Y3, 4.5); strips('S', -69, -53, 38, 1, Y3[2:], 5.4)
-    strips_x(-32, 17, 25, 1, Y3); strips_x(-32, 26, 37, 1, Y3[1:], 5.5)
-    strips_x(-70, 17, 37, -1, Y3, 6.7)
-    # lit windows and boards
-    k.box('LitWindow', (3, 2.2, .3), (-39.75, 7.7, 38.15), color='window_lit', mat='Neon', light=('window_lit', 14, 1.2))
-    k.box('LitWindow', (3, 2.2, .3), (-61.05, 12.5, 15.85), color='window_lit', mat='Neon')
-    for x, y, a in ((-49, 2.9, 8), (-45.6, 2.7, -6), (-41.8, 3.2, 12), (-34.8, 12.6, -12)):
-        k.box('Board', (4, .8, .2), (x, y, 38.45), (0, 0, a), R.choice(('wood', 'wood_dark')), 'WoodPlanks')
-    for x, y, a in ((-66, 2.9, 9), (-62.5, 2.7, -8), (-41, 3, 10), (-37, 2.8, -7), (-41, 7.6, -14)):
-        k.box('Board', (4, .8, .2), (x, y, 15.55), (0, 0, a), R.choice(('wood', 'wood_dark')), 'WoodPlanks')
-    # north entrance
-    k.box('EntranceBlock', (14, 14.4, .8), (-51, 7.2, 15.8), color=TEAL_D)
-    k.sign('HospitalSignNorth', (13, 3.2, .4), (-51, 12, 15.3), 'HOSPITAL', 'Front', color='white', text_color=TEAL_D)
-    k.box('EntranceGlass', (8, 4.4, .3), (-51, 2.2, 15.42), color='window', mat='Glass')
-    k.box('EntranceBoard', (8.6, 1, .5), (-51, 2.8, 15.42), (0, 0, 7), 'wood', 'WoodPlanks')
-    k.box('EntranceBoard', (8.6, 1, .6), (-51, 1.6, 15.42), (0, 0, -5), 'wood_dark', 'WoodPlanks')
-    k.box('EntranceCanopy', (13, .6, 3.4), (-51, 5.7, 14.2), (-5, 0, 0), WALL)
-    k.box('EntranceCanopyTrim', (13.2, .8, .3), (-51, 5.55, 12.45), color=CROSS)
-    cross(-51, 8.4, 15.3, 2.8, .3)
-
-    # roof of the main block
-    r = H + .2
-    k.cyl('HelipadBase', 8.9, 1.2, (-59.6, r + .6, 27), color='concrete_dark', mat='Concrete')
-    k.cyl('HelipadRing', 8.1, .1, (-59.6, r + 1.25, 27), color='hazard', shadow=False)
-    k.cyl('HelipadTop', 7.4, .1, (-59.6, r + 1.32, 27), color=TEAL_D, shadow=False)
-    for dx in (-2.3, 2.3):
-        flat('HelipadH', 1.5, 8, -59.6 + dx, 27, r + 1.43, 'white')
-    flat('HelipadH', 3.1, 1.5, -59.6, 27, r + 1.43, 'white')
-    for i in range(6):
-        a = math.radians(60 * i)
-        k.box('HelipadLamp', (.5, .4, .5), (-59.6 + 8.5 * math.cos(a), r + 1.4, 27 + 8.5 * math.sin(a)), color='neon_orange' if i % 4 else 'black', mat='Neon' if i % 4 else 'SmoothPlastic', shadow=False)
-    k.cyl('WindsockPole', .12, 5, (-68.4, r + 2.5, 18), color='metal')
-    k.cyl('Windsock', .45, 2.4, (-67, r + 4.6, 18), 'x', (0, 0, -12), 'orange', 'Fabric')
-
-    k.box('StairTower', (10, 5, 8), (-43, r + 2.5, 21.4), color=WALL, mat='Concrete')
-    k.box('StairTowerCap', (10.6, .6, 8.6), (-43, r + 5.2, 21.4), color=TEAL)
-    k.box('StairDoor', (2, 3.4, .2), (-45.8, r + 1.7, 25.5), color='metal_dark', mat='Metal')
-    k.box('TowerWindow', (4, 1.6, .2), (-41.4, r + 2.8, 25.5), color='window', mat='Glass')
-    k.box('CrossFoot', (3, .5, 1.6), (-43, 20.8, 21.4), color='metal_dark')
-    for d in ((1.7, 5, 1), (5, 1.7, 1.15)):  # the big landmark
-        k.box('RoofCross', d, (-43, 23.45, 21.4), color='#45c878', mat='Neon', light=('neon_green', 24, 1.4) if d[0] < 2 else None)
+    # entrance core x -56..-46: the landmark
+    C = 34
+    k.box('EntranceCore', (10, C, 11), (-51, C / 2, 21.2), color=TEAL_D)
+    k.box('CoreCrown', (11, 1.2, 12), (-51, C + .4, 21.2), color=WALL)
+    for x in (-55.7, -46.3):
+        k.box('CoreFin', (.9, C, .9), (x, C / 2, 15.65), color=WALL)
+    k.box('EntranceVoid', (7.6, 8, .2), (-51, 4, 15.65), color='#10181a')
+    for x in (-54.9, -47.1):
+        k.box('EntranceJamb', (.6, 8.3, .7), (x, 4.15, 15.4), color='white')
+    k.box('EntranceHeader', (8.4, .7, .8), (-51, 8.45, 15.4), color='white')
+    k.box('EntranceTransom', (7.4, .4, .5), (-51, 6.4, 15.4), color=FRAME)
+    k.box('EntranceFanlight', (7.4, 1.5, .15), (-51, 7.35, 15.5), color=GLASS, mat='Glass')
+    for x, s, yaw in ((-53.2, 1, 0), (-49.2, -1, 12)):  # sliding doors, the right one hangs loose
+        k.box('EntranceDoor', (3.1, 6, .15), (x, 3.1, 15.42), (0, yaw, 0), GLASS, 'Glass')
+        k.box('EntranceDoorRail', (3.3, .8, .3), (x, .5, 15.42), (0, yaw, 0), 'white')
+        k.box('EntranceDoorStile', (.3, 6.2, .3), (x + s * 1.5, 3.1, 15.3 + (.3 if yaw else 0)), color='white')
+    k.box('EntranceBoard', (4.6, .9, .25), (-53, 3.9, 15.05), (0, 0, 8), 'wood', 'WoodPlanks')
+    k.box('EntranceBoard', (4.6, .9, .25), (-52.9, 2.3, 15.05), (0, 0, -6), 'wood_dark', 'WoodPlanks')
+    k.box('EntranceStep', (9.6, .3, 2.2), (-51, .2, 14.7), color='concrete', mat='Concrete')
+    k.box('EntranceCanopy', (13, .9, 3.6), (-51, 10.4, 14), color=WALL)
+    k.box('EntranceCanopyTrim', (13.3, .5, 3.7), (-51, 11.05, 14), color=CROSS)
+    k.box('EntranceLamp', (6, .15, 1), (-51, 9.9, 13.8), color='#f2b95c', mat='Neon', light=('window_lit', 18, 1.2), shadow=False)
+    k.sign('HospitalSignNorth', (14, 3.4, .5), (-51, 13.5, 14.9), 'HOSPITAL', 'Front', color='white', text_color=TEAL_D)
+    cross(-51, 19.2, 15.4, 5.2, .5)
+    k.box('CoreGlass', (5, 9.6, .3), (-51, 28, 15.65), color=GLASS, mat='Glass')
+    for y in (23.1, 28, 32.9):
+        k.box('CoreGlassBar', (5.6, .4, .5), (-51, y, 15.55), color='white', shadow=False)
+    k.box('CoreGlassMullion', (.4, 9.6, .4), (-51, 28, 15.55), color='white', shadow=False)
+    k.box('CoreGlassEast', (.3, 6, 3), (-45.95, 21.8, 20), color=GLASS, mat='Glass')
+    k.box('CoreGlassEastBar', (.5, .4, 3.4), (-45.9, 21.8, 20), color='white', shadow=False)
+    cross(-45.95, 30, 20.6, 4.4, .4, 'x')
+    cross(-51, 30, 26.75, 5, .4)
+    for y in (17.6, 26):
+        k.box('CoreBand', (10.5, .8, 10.4), (-51, y, 21.7), color=WALL2)
+    k.box('CrossFoot', (3, 1, 3), (-51, C + 1.4, 21.2), color='metal_dark')
+    for i, d in enumerate(((1.9, 7.4, 1.9), (7.4, 1.9, 1.2), (1.2, 1.9, 7.4))):
+        k.box('RoofCross', d, (-51, C + 5.6, 21.2), color='#45c878', mat='Neon', light=('neon_green', 30, 1.4) if i == 0 else None)
+    # skyline of the tower
+    k.cyl('WaterTank', 2.6, 4.2, (-64, T + 5.2, 32), color=WALL2, mat='Metal')
+    k.cyl('WaterTankLid', 2.8, .5, (-64, T + 7.4, 32), color='rust', mat='CorrodedMetal')
+    k.box('WaterTankStand', (3.4, 2.4, 3.4), (-64, T + 2.4, 32), color='metal_dark')
+    k.box('AntennaMast', (.35, 11, .35), (-66.5, T + 7, 20), color='metal_dark', mat='Metal')
+    k.ball('AntennaLamp', .4, (-66.5, T + 12.7, 20), color='neon_red', mat='Neon')
     # south roof sign
-    k.sign('HospitalSignSouth', (17, 3.3, .5), (-44.4, 15.9, 38.3), 'HOSPITAL', 'Back', (0, 0, -1.5), TEAL_D, 'white')
-
-    def ac(x, y, z, w=3, d=2.6, h=1.7):
-        k.box('ACUnit', (w, h, d), (x, y + h / 2, z), color='metal', mat='Metal')
-        k.cyl('ACFan', min(w, d) * .38, .12, (x, y + h + .06, z), color='black', shadow=False)
-
-    ac(-47.4, r, 29.6); ac(-47.4, r, 33.6)
-    k.box('Duct', (6, .9, .9), (-43, r + .8, 29.6), color='metal', mat='Metal')
-    k.box('Duct', (.9, .9, 5), (-40.4, r + .7, 32), color='metal', mat='Metal')
-    # roof hole with bent slab, tarp
-    k.box('RoofHole', (5.4, .1, 6), (-36, r + .05, 31.4), (0, 10, 0), 'black', shadow=False)
-    for x, z, w, d, a in ((-38.6, 31.6, .9, 5.6, (0, 14, 9)), (-36.2, 28.4, 4.6, .9, (8, 4, 0)), (-34, 32.4, 1, 4.6, (0, -8, -11))):
-        k.box('RoofHoleEdge', (w, .5, d), (x, r + .3, z), a, 'concrete', 'Concrete')
-    for a in (18, -24):
-        k.box('RoofBeam', (.5, .4, 6.8), (-36 + a / 24, r + .5, 31.6), (0, a, 0), 'wood_dark', 'Wood')
-    k.cyl('WaterTank', 1.9, 3.4, (-35.2, r + 2.4, 21), color=WALL2, mat='Metal')
-    k.cyl('WaterTankLid', 2.05, .4, (-35.2, r + 4.2, 21), color='rust', mat='CorrodedMetal')
-    k.box('WaterTankStand', (3, .7, 3), (-35.2, r + .35, 21), color='metal_dark')
+    k.sign('HospitalSignSouth', (17, 3.3, .5), (-42.8, H + 3.7, 37.6), 'HOSPITAL', 'Back', (0, 0, -1.5), TEAL_D, 'white')
+    for x in (-49, -36.6):
+        k.box('SignLeg', (.4, 3, .4), (x, H + 2.9, 37), color='metal_dark', mat='Metal')
+    k.sign('HelpSheet', (5.4, 3.2, .15), (-42.7, 6.3, 38.15), 'HELP US', 'Back', (0, 0, 4), '#d5d0bd', 'red', 'Fabric')
+    # crashed helicopter on the east block
+    hx, hy, hz = -37.4, H + 4.1, 24
+    k.box('HeliBody', (6.4, 3.4, 3.4), (hx, hy, hz), (0, 14, -10), '#c8693a')
+    k.box('HeliNose', (2.4, 2.2, 3), (hx + 4, hy - 1.1, hz - 1), (0, 14, -10), GLASS, 'Glass')
+    k.box('HeliTail', (7, 1, 1), (hx - 5.6, hy + 2, hz + 1.4), (0, 14, -16), '#c8693a')
+    k.box('HeliFin', (1.4, 3, .4), (hx - 8.8, hy + 4, hz + 2.2), (0, 14, -30), 'white')
+    k.box('HeliBlade', (13, .2, .9), (hx - .2, hy + 2.8, hz), (0, 62, 12), 'black')
+    k.box('HeliBlade', (6, .2, .9), (hx + 2, hy + 2.6, hz - 1.6), (0, -30, -22), 'black', fx='smoke')
 
     # ---------------------------------------------------------------- west wing x -70..-52, z 38..56, corner collapsed
-    k.box('WingWest', (12, HB, 18), (-64, HB / 2, 47), color=WALL, mat='Concrete')
-    k.box('WingEast', (6, HB, 11), (-55, HB / 2, 43.5), color=WALL, mat='Concrete')
+    block('WingWest', -70, -58, 37, 56, 2); block('WingEast', -59, -52, 37, 49, 2)
     k.box('WingCornerFloor', (6, 5, 7), (-55, 2.5, 52.5), color=WALL2, mat='Concrete')
-    k.box('WingRoofWest', (11.4, .2, 16.8), (-64, HB + .1, 47.2), color='roof', mat='Concrete')
-    k.box('WingRoofEast', (5.4, .2, 10), (-55.6, HB + .1, 43.7), color='roof', mat='Concrete')
-    k.box('Parapet', (.9, 1.2, 17.4), (-69.65, HB + .5, 47.2), color=TEAL)
-    k.box('Parapet', (11.16, 1.3, .9), (-64.58, HB + .55, 55.67), color=TEAL)
-    k.box('Parapet', (.9, 1.2, 9.7), (-52.33, HB + .5, 43.2), color=TEAL)
-    k.box('BrokenParapet', (.8, 1, 3), (-58.6, HB + .3, 52.6), (12, 6, 0), TEAL)
-    Y2 = (2.9, 7.7)
-    strips('S', -69, -59, 56, 1, Y2, 5); strips_x(-52, 39, 48.4, 1, Y2, 4.7); strips_x(-70, 39, 55, -1, Y2, 8)
-    k.box('Board', (.2, .8, 3.8), (-51.55, 2.9, 43), (10, 0, 0), 'wood', 'WoodPlanks')
-    k.box('Board', (.2, .8, 3.8), (-51.55, 7.6, 46), (-12, 0, 0), 'wood_dark', 'WoodPlanks')
+    k.box('WardPlinth', (6.2, 1.2, 7.2), (-54.9, .6, 52.5), color=PLINTH, mat='Concrete')
+    crown(-70, -58, 38, 56, HB)
+    k.box('RoofCrown', (6.2, 1.3, 10.6), (-55.2, HB + 1.05, 43.1), color=TEAL)
+    for x, z in ((-69.25, 55.25), (-58.6, 55.25), (-52.7, 48.3)):
+        column(x, z, HB)
+    facade('s', 56, -68.5, -59.3, 0, 2, 2, ((0, 0, 'board'), (3, 0, 'broken'), (2, 1, 'blind')))
+    facade('e', -52, 38, 47.6, 0, 2, 2, ((2, 0, 'board'), (1, 1, 'curtain')))
+    facade('w', -70, 38, 54.5, 0, 2, 3, ((1, 0, 'broken'), (2, 1, 'blind')))
     # the opened ward
     k.box('WardTiles', (5.6, .1, 6.4), (-55, 5.05, 52.3), color='#8fb5ae', shadow=False)
-    k.box('WardWall', (.12, 4.6, 6.8), (-57.92, 7.5, 52.5), color='#7fa8a1')
-    k.box('WardWall', (5.8, 4.6, .12), (-55, 7.5, 49.08), color='#7fa8a1')
-    k.box('WardStub', (.8, 2.8, 2.4), (-52.4, 6.4, 50.2), color=WALL)
-    k.wedge('WardStub', (.8, 1.8, 2), (-52.4, 5.9, 52.4), (0, 180, 0), WALL)
-    k.box('WardStub', (2, 1.6, .8), (-57, 5.8, 55.6), color=WALL)
-    k.box('HangingSlab', (4.6, .5, 3), (-56, 8.9, 50.6), (24, 0, -6), 'concrete_dark', 'Concrete')
+    k.box('WardWall', (.12, 4.6, 6.4), (-57.88, 7.5, 52.3), color='#7fa8a1')
+    k.box('WardWall', (5.4, 4.6, .12), (-55.4, 7.5, 49.08), color='#7fa8a1')
+    k.wedge('WardStub', (.8, 1.8, 3), (-52.4, 5.9, 50.7), (0, 180, 0), WALL)
+    k.box('WardStub', (2, 1.6, .8), (-56.8, 5.8, 55.6), color=WALL)
+    k.box('HangingSlab', (4.6, .5, 3), (-55.6, 9.2, 50.4), (24, 0, -6), 'concrete_dark', 'Concrete')
     k.box('WardBed', (2, .7, 3.8), (-56.2, 5.9, 52.6), (0, 8, 0), 'white')
-    k.box('WardBedBlanket', (2.1, .2, 2.2), (-56.1, 6.35, 53.3), (0, 8, 0), 'plaster_blue', 'Fabric')
-    k.box('WardCurtain', (.2, 3, 2.4), (-54, 6.8, 50.6), (0, 12, 0), CROSS, 'Fabric')
-    for x, z in ((-57, 49.6), (-54.6, 49.4)):
-        k.cyl('Rebar', .1, 2.4, (x, HB - .2, z), 'z', (R.uniform(0, 25), R.uniform(-25, 25), 0), 'rust', 'CorrodedMetal', shadow=False)
-    for x, z, s in ((-56.4, 57.6, 2.4), (-53.6, 58, 2), (-55, 59.8, 1.5), (-57.8, 59, 1.3), (-54.8, 57.2, 2.6)):
+    k.box('WardCurtain', (.2, 3, 2.4), (-54, 6.8, 50.8), (0, 12, 0), CROSS, 'Fabric')
+    for x, z, s in ((-56.4, 57.6, 2.4), (-53.6, 58, 2), (-55, 59.8, 1.5), (-54.8, 57.2, 2.6)):
         k.box('Rubble', (s * 1.3, s * .8, s), (x, s * .32, z), (R.uniform(-25, 25), R.uniform(0, 90), R.uniform(-25, 25)), R.choice((WALL2, 'concrete', TEAL)), 'Concrete')
-    for x, z, s in ((-50.6, 55, 1), (-49.6, 52.6, .7)):
-        k.box('RubbleSmall', (s * 1.2, s * .7, s), (x, s * .3, z), (12, R.uniform(0, 90), 10), 'concrete', 'Concrete')
-    # wing roof
-    w = HB + .2
-    k.sign('RoofHelp', (9.4, .12, 4.4), (-64, w + .06, 51.3), 'HELP', 'Top', color='roof', text_color='white')
-    ac(-66.6, w, 41.4); ac(-62.6, w, 41.4)
-    k.box('Skylight', (3.4, .7, 5.4), (-56, w + .35, 43), color=TEAL_D)
-    k.box('SkylightGlass', (2.8, .2, 4.8), (-56, w + .75, 43), color='#6e9aa3', mat='Glass')
-    k.box('SkylightBar', (2.9, .15, .3), (-56, w + .9, 43), color='white')
-    k.box('RoofTarp', (4.4, .2, 3.2), (-59.6, w + .45, 47.4), (0, 14, 5), 'blue', 'Fabric')
-    for x, z in ((-68, 45.6),):
-        k.cyl('Vent', .4, 1.4, (x, w + .7, z), color='metal_dark', mat='Metal')
     # ivy
-    for x, y, z, sx, sy, sz in ((-68.8, 9.6, 56.3, 2.4, 3.6, .5), (-67.4, 5, 56.3, 5, 7, .4), (-66.8, HB + 1.2, 55.5, 5.6, .4, 1.5),
-                                (-51.7, 7, 40, .5, 7, 2.6), (-52.3, HB + 1.2, 41.6, 1.5, .4, 5),
-                                (-33.6, 10, 38.3, 2.6, 10, .5), (-34.4, H + 1.3, 37.5, 4.6, .4, 1.5), (-31.7, 11.5, 36.6, .5, 7.5, 2.6),
-                                (-69, 8, 15.7, 2, 14, .4), (-68, H + 1.3, 16.5, 4, .4, 1.5)):
+    for x, y, z, sx, sy, sz in ((-68.6, 6, 56.1, 2.6, 12, .5), (-66.9, 8.6, 56.05, 3, 6, .4), (-33.4, 8, 38.1, 2.6, 16.5, .5), (-35, 12.6, 38.05, 2.6, 7, .4),
+                                (-31.9, 11.5, 36.4, .5, 9.5, 2.6), (-69, 8.5, 15.9, 2.4, 17, .5), (-67, 4, 15.95, 2.4, 8, .4)):
         k.box('Ivy', (sx, sy, sz), (x, y, z), color=R.choice(('ivy', '#4a6a33')), mat='LeafyGrass')
     k.obstacle(-51, 27, 38, 22)
     # wing + fenced compound behind it are one closed block, x -70..-52, z 38..70
@@ -176,12 +195,14 @@ def build(k):
 
     # ---------------------------------------------------------------- ambulance bay, east side
     k.box('BayCanopy', (7.6, .7, 11.9), (-28.2, 6.6, 32), color=WALL)
-    k.box('BayCanopyRoof', (6.6, .1, 11), (-28.4, 7, 32), color='roof', shadow=False)
     k.sign('EmergencySign', (.5, 1.5, 11.6), (-24.2, 7.1, 32), 'EMERGENCY', 'Right', color='red', text_color='white')
     k.box('BayCanopyTrim', (7.4, 1.1, .3), (-28.2, 6.7, 38.05), color='red')
     for z in (26.7, 37.3):
         k.box('BayPillar', (.9, 6.3, .9), (-25.2, 3.15, z), color=TEAL)
-    k.box('BayDoor', (.3, 4.8, 6), (-31.8, 2.4, 32), color='window', mat='Glass')
+    k.box('BayDoor', (.4, 5.2, 6), (-32, 2.6, 32), color='#10181a')
+    k.box('BayDoorHeader', (.7, .6, 7), (-31.8, 5.4, 32), color='white')
+    for z in (28.8, 35.2):
+        k.box('BayDoorJamb', (.7, 5.2, .5), (-31.8, 2.6, z), color='white')
     k.box('BayLamp', (.8, .3, 5), (-28.4, 6.15, 32), color='neon_red', mat='Neon', light=('neon_red', 16, 1.2))
     # ambulance, nose to the east
     ax, az = -21.6, 32
@@ -193,7 +214,6 @@ def build(k):
     k.box('AmbulanceBumper', (.4, .6, 5), (ax + 4.56, 1.1, az), color='metal_dark')
     k.box('AmbulanceLightbar', (.9, .5, 4), (ax + 2.6, 4.4, az), color='neon_red', mat='Neon')
     k.box('AmbulanceLightbarBlue', (.95, .55, 1.9), (ax + 2.6, 4.4, az + 1.1), color='neon_blue', mat='Neon')
-    cross(ax - .2, 5.55, az, 3, .16, 'y', 'AmbulanceCross')
     for sg, f in ((1, 'Back'), (-1, 'Front')):
         k.sign('AmbulanceText', (5, 1.1, .1), (ax - 1.2, 4.3, az + sg * 2.54), 'AMBULANCE', f, color='white', text_color='red')
     for x in (-2.8, 3.1):
@@ -208,17 +228,13 @@ def build(k):
         ang = math.degrees(math.atan2(rise, dz / 2 + .4))
         for yaw, s in ((180, 1), (0, -1)):
             k.wedge('TentRoof', (lx + .6, rise, dz / 2 + .4), (x, .12 + wall + rise / 2, z + s * (dz / 4 + .2)), (0, yaw, 0), col, 'Fabric')
-            for e in ((-1, 1) if mark else ()):  # coloured hem on both ends
-                k.box('TentTrim', (.7, .16, math.hypot(rise, dz / 2 + .4)), (x + e * (lx / 2 - .1), .2 + wall + rise / 2, z + s * (dz / 4 + .2)), (s * ang, 0, 0), CROSS, 'Fabric', shadow=False)
-            if s > 0 or back:
-                for d in ((.8, .16, 2.4), (2.4, .2, .8)):
-                    k.box('TentCross', d, (x, .2 + wall + rise / 2, z + s * (dz / 4 + .2)), (s * ang, 0, 0), CROSS, 'Fabric', shadow=False)
 
+    for w, t, l in ((.8, .16, 2.4), (2.4, .2, .8)):
+        k.box('TentCross', (w, t, l), (-29.6, 4.05, 67.35), (35.2, 0, 0), CROSS, 'Fabric', shadow=False)
     tent(-28, 58, 11, 7, TENT, back=False)
     tent(-29.6, 65.6, 8, 6, TENT2, mark=False, back=False)
     for x, c in ((-33.7, 'black'),):
         k.box('TentDoor', (.2, 2.4, 2.4), (x, 1.3, 58), color=c, shadow=False)
-    k.box('TentTunnel', (3, 2.5, 2.4), (-29.6, 1.35, 62.2), color='yellow', mat='Fabric')
 
     def fence(x0, z0, x1, z1, n, h=3.8, first=0):
         L = math.hypot(x1 - x0, z1 - z0); yaw = math.degrees(math.atan2(-(z1 - z0), x1 - x0)); c = ((x0 + x1) / 2, (z0 + z1) / 2)
@@ -227,38 +243,34 @@ def build(k):
         for i in range(first, n + 1):
             k.box('FencePost', (.35, h + .3, .35), (x0 + (x1 - x0) * i / n, (h + .3) / 2, z0 + (z1 - z0) * i / n), color='metal_dark', mat='Metal')
 
-    fence(-33.8, 69.7, -20.2, 69.7, 3); fence(-20.2, 69.7, -20.2, 62.4, 2, first=1)
+    fence(-33.8, 69.7, -20.2, 69.7, 2); fence(-20.2, 69.7, -20.2, 62.4, 2, first=1)
     k.sign('QuarantineSign', (7.6, 1.9, .2), (-27, 2.6, 69.88), 'QUARANTINE', 'Back', color='hazard', text_color='black')
     k.sign('QuarantineSignNorth', (6.4, 1.6, .2), (-28, 1.9, 54.4), 'QUARANTINE', 'Front', color='hazard', text_color='black')
     for i in range(3):
         k.cyl('SandbagRow', .5, 4, (-32 + i * 4.2, .5, 54.5 if i != 1 else 54.7), 'x', color='plaster', mat='Fabric')
-    for x, z, s, c in ((-22, 64, 2, 'wood'), (-22.2, 66.4, 1.8, 'green'), (-21.8, 63.8, 1.2, 'white')):
+    for x, z, s, c in ((-22, 64, 2, 'wood'), (-21.8, 63.8, 1.2, 'white')):
         k.box('SupplyCrate', (s, s * .8, s), (x, s * .4 + (1.6 if s < 1.5 else .12), z), (0, 10 * s, 0), c, 'WoodPlanks' if c == 'wood' else 'SmoothPlastic')
-    for x, z in ((-23.6, 68.4), (-21.6, 68.5)):
+    for x, z in ((-21.6, 68.5),):
         k.cyl('BioBarrel', .75, 2.2, (x, 1.2, z), color='hazard', mat='Metal')
     k.obstacle(-27, 62, 14, 16)
 
     # ---------------------------------------------------------------- closed compound x -70..-52, z 56..70
-    fence(-69.7, 69.7, -52.3, 69.7, 3); fence(-69.7, 69.7, -69.7, 56.6, 2, first=1); fence(-52.3, 69.7, -52.3, 60.8, 2, first=1)
+    fence(-69.7, 69.7, -52.3, 69.7, 2); fence(-69.7, 69.7, -69.7, 56.6, 2, first=1); fence(-52.3, 69.7, -52.3, 60.8, 1, first=1)
     k.box('FenceDown', (3.6, .15, 3.4), (-54, 1.7, 61.8), (24, 10, 0), 'metal', 'Metal', .4)
     k.sign('KeepOutSign', (5, 1.7, .2), (-61, 2.5, 69.88), 'KEEP OUT', 'Back', color='red', text_color='white')
     k.sign('KeepOutSignEast', (.2, 1.6, 4.4), (-52.12, 2.5, 66), 'KEEP OUT', 'Right', color='red', text_color='white')
     tent(-64.6, 64.6, 7.4, 6, TENT, mark=False, back=False)
     k.box('Generator', (3.6, 2, 2), (-57.4, 1.12, 67.4), color='orange', mat='Metal')
-    k.box('GeneratorGrille', (2.4, .1, 1.4), (-57.4, 2.17, 67.4), color='black', shadow=False)
     k.box('LightTowerPole', (.4, 7.6, .4), (-54.6, 3.9, 67.6), color='metal_dark', mat='Metal')
     k.box('LightTowerHead', (3, 1.1, .5), (-54.6, 7.9, 67.4), (-25, 25, 0), 'window_lit', 'Neon', light=('window_lit', 26, 1.5))
-    k.box('LightTowerFoot', (2, .5, 2), (-54.6, .37, 67.6), color='hazard')
     for x, z in ((-58.4, 63.4), (-56.8, 64.4), (-58.2, 65)):
         k.cyl('BioBarrel', .75, 2.2, (x, 1.2, z), color='hazard', mat='Metal')
-    for x, z, s in ((-67.6, 59.2, 1.6), (-65.9, 58.7, 1.8), (-64.2, 59.3, 1.5)):
-        k.box('TrashBag', (s, s * .7, s), (x, s * .35 + .1, z), (8, R.uniform(0, 90), 6), 'black', 'Plastic')
     k.wedge('GrassTuft', (2, 1.4, .7), (-61, .8, 60.6), (0, 30, 0), 'grass_dry', 'Grass')
 
     # ---------------------------------------------------------------- low yard clutter (walk over)
     k.box('Stretcher', (4.4, .3, 1.8), (-41.5, 1, 45.4), (0, 24, 4), 'white', 'Fabric')
     k.box('StretcherFrame', (4, .6, .3), (-41.5, .5, 45.4), (0, 24, 0), 'metal', 'Metal')
     k.box('Mattress', (3.8, .5, 2), (-44.6, .55, 62.4), (0, -30, 0), 'plaster_blue', 'Fabric')
-    for x, z, t in ((-38, 55, 0), (-38.4, 61, 90), (-20, 41.2, 0)):
+    for x, z, t in ((-38, 55, 0), (-20, 41.2, 0)):
         k.box('ConeBase', (1, .12, 1), (x, .3, z), color='black', shadow=False)
         k.cyl('Cone', .3, 1.1, (x + (.5 if t else 0), .9 if not t else .62, z), 'x' if t else 'y', color='orange')

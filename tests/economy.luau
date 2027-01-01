@@ -194,6 +194,14 @@ local function newServer(id: string, options: Options?): any
 	local services: { [string]: any } = {
 		Players = players,
 		MarketplaceService = market,
+		PolicyService = {
+			GetPolicyInfoForPlayerAsync = function()
+				if server.restricted == nil then
+					error("policy is down")
+				end
+				return { ArePaidRandomItemsRestricted = server.restricted }
+			end,
+		},
 		ReplicatedStorage = {
 			WaitForChild = function(_, name)
 				return if name == "Shared" then shared else remotes
@@ -312,6 +320,10 @@ local function newServer(id: string, options: Options?): any
 	server.Economy.start()
 	function server.join(userId: number): any
 		local player: any = { UserId = userId, DisplayName = "P" .. userId, Parent = players }
+		player.attributes = {}
+		function player.SetAttribute(_, name, value)
+			player.attributes[name] = value
+		end
 		function player.Kick(_, message)
 			player.kicked = message
 			server.leave(player)
@@ -465,7 +477,7 @@ do -- awarie i zepsute dane
 	advance(1)
 	local d = s.result
 	check(d.money == 0 and d.swords.wood and d.swords.iron and not d.swords.hack and not d.swords.riot and not d.swords.steel, "naprawione pieniądze i miecze")
-	check(d.sword == "wood" and d.armor == "cloth" and d.perma.luck == 40 and d.perma.power == 2 and d.perma.hack == nil, "naprawiony wybór i ulepszenia")
+	check(d.sword == "wood" and d.armor == "cloth" and d.perma.luck == 50 and d.perma.power == 2 and d.perma.hack == nil, "naprawiony wybór i ulepszenia")
 	check(d.unlocked.Frost and not d.unlocked.Inferno and d.best.Frost == 0, "arena odblokowana z rekordu")
 	check(d.boosts.luck2 == 30 and d.boosts.exp2 == 0 and d.boosts.hack == nil, "wzmocnienia")
 	check(d.settings.music == 1 and d.settings.sfx == 1 and d.settings.shake == false and d.dailyAt <= EPOCH + now, "ustawienia")
@@ -501,10 +513,10 @@ do
 		refreshed += 1
 	end)
 	d.money = 1000
-	check(E.action(p, "buy", "iron") and d.money == 600 and d.swords.iron, "kupno miecza")
-	check(not E.action(p, "buy", "iron") and d.money == 600, "drugi raz się nie da")
+	check(E.action(p, "buy", "iron") and d.money == 700 and d.swords.iron, "kupno miecza")
+	check(not E.action(p, "buy", "iron") and d.money == 700, "drugi raz się nie da")
 	local ok, reason = E.action(p, "buy", "steel")
-	check(not ok and reason == "You need $1.9K more", tostring(reason))
+	check(not ok and reason == "You need $2.3K more", tostring(reason))
 	d.money = 1e12
 	for _, id in { "butcher", "apocalypse", "titan" } do
 		check(not E.action(p, "buy", id), `{id} tylko z bossa`)
@@ -521,8 +533,8 @@ do
 
 	local start = d.money
 	check(E.action(p, "perma", "luck") and d.perma.luck == 1 and d.money == start - 400, "ulepszenie")
-	d.perma.luck = 40
-	check(not E.action(p, "perma", "luck") and d.perma.luck == 40, "ulepszenie ma koniec")
+	d.perma.luck = 50
+	check(not E.action(p, "perma", "luck") and d.perma.luck == 50, "ulepszenie ma koniec")
 
 	check(E.action(p, "setting", { "music", 0.3 }) and d.settings.music == 0.3, "ustawienie {klucz, wartość}")
 	check(E.action(p, "setting", { key = "shake", value = false }) and d.settings.shake == false, "ustawienie z nazwami")
@@ -613,14 +625,14 @@ do -- Robuxy
 	check(receipt("r1", 501) == yes and d.money == 5000 and d.swords.steel and d.armors.riot, "paczka przyznana")
 	check(stored(30).data.money == 5000 and stored(30).receipts[1] == "r1", "zapisana przed potwierdzeniem")
 	check(receipt("r1", 501) == yes and d.money == 5000, "ten sam zakup liczy się raz")
-	check(receipt("r2", 501) == yes and d.money == 16000, "powtórna paczka zamienia rzeczy w pieniądze")
+	check(receipt("r2", 501) == yes and d.money == 17000, "powtórna paczka zamienia rzeczy w pieniądze")
 	check(not E.action(p, "robux", "starter"), "nie sprzedajemy całej posiadanej paczki")
 
 	broken = true
-	check(receipt("r3", 502) == no and d.money == 26000, "bez zapisu nie ma potwierdzenia")
+	check(receipt("r3", 502) == no and d.money == 27000, "bez zapisu nie ma potwierdzenia")
 	check(not E.action(p, "robux", "moneyS"), "bez zapisu nie sprzedajemy")
 	broken = false
-	check(receipt("r3", 502) == yes and d.money == 26000, "ponowienie nie dubluje nagrody")
+	check(receipt("r3", 502) == yes and d.money == 27000, "ponowienie nie dubluje nagrody")
 
 	a.leave(p)
 	advance(2)
@@ -631,7 +643,7 @@ do -- Robuxy
 	task.spawn(function()
 		again = b.market.ProcessReceipt({ PurchaseId = "r3", ProductId = 502, PlayerId = 30 })
 	end)
-	check(again == yes and back.result.money == 26000, "zakup pamiętany na innym serwerze")
+	check(again == yes and back.result.money == 27000, "zakup pamiętany na innym serwerze")
 	-- Zakup w chwili wyjścia: albo jest w zapisie, albo niepotwierdzony.
 	again = nil
 	task.spawn(function()
@@ -649,6 +661,55 @@ do -- Robuxy
 		end
 		check(copy == 0, "klient nie dostaje listy zakupów")
 	end
+end
+
+do -- płatna losowość zakazana w kraju gracza
+	local a = newServer("P")
+	local E = a.Economy
+	local ids = { luck2 = 511, hunter = 503, money2 = 512 }
+	for key, id in ids do
+		Products.List[key].id = id
+		Products.ById[id] = Products.List[key]
+	end
+	local reason = "Not available in your region"
+	local function refuses(p: any, name: string, argument: string): boolean
+		local ok, why = E.action(p, name, argument)
+		return not ok and why == reason
+	end
+	local p, q = a.join(60), a.join(61)
+	advance(1)
+	p.result.money, q.result.money = 1e6, 1e6
+	check(refuses(p, "robux", "luck2"), "przed sprawdzeniem szczęścia nie sprzedajemy")
+	task.spawn(E.checkPolicy, p)
+	advance(1)
+	check(refuses(p, "robux", "luck2") and refuses(p, "robux", "hunter"), "po błędzie szczęścia nie sprzedajemy")
+	check(E.action(p, "robux", "money2") and E.action(p, "perma", "luck") and p.attributes.NoPaidLuck == nil, "po błędzie reszta działa")
+	a.restricted = false
+	advance(5)
+	check(E.action(p, "robux", "luck2") and E.action(p, "robux", "hunter") and p.attributes.NoPaidLuck == nil, "ponowienie odblokowuje")
+	a.restricted = true
+	task.spawn(E.checkPolicy, q)
+	check(q.attributes.NoPaidLuck == true, "atrybut dla GUI")
+	check(refuses(q, "robux", "luck2") and refuses(q, "robux", "hunter") and refuses(q, "perma", "luck"), "zakaz")
+	check(q.result.money == 1e6 and q.result.perma.luck == 0, "odmowa nic nie kosztuje")
+	check(E.action(q, "perma", "power") and E.action(q, "robux", "money2"), "zakaz dotyczy tylko szczęścia")
+end
+
+do -- zakup czeka na profil zablokowany przez poprzedni serwer
+	local a, b = newServer("R1"), newServer("R2")
+	local old = a.join(62)
+	advance(1)
+	b.join(62)
+	Products.ById[502] = Products.List.moneyS
+	local result: any = nil
+	task.spawn(function()
+		result = b.market.ProcessReceipt({ PurchaseId = "late", ProductId = 502, PlayerId = 62 })
+	end)
+	advance(25)
+	check(result == nil, "zakup czeka na profil")
+	a.leave(old)
+	advance(10)
+	check(result == "ProductPurchaseDecision.PurchaseGranted" and stored(62).data.money == 10000, "zakup przyznany po wczytaniu")
 end
 
 do -- tablice wyników

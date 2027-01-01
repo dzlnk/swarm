@@ -46,9 +46,12 @@ def car(k, x, z, yaw, style='sedan', color='red', hood=False, burnt=False, roll=
     m = 'CorrodedMetal' if burnt else 'SmoothPlastic'
     glass = '#141414' if burnt else GLASS
     g.box('CarTrim', (6, .7, 13.6), (0, 1.15, 0), color=TYRE)
-    g.box('CarBody', (5.8, 1.6, 13.1), (0, 2.1, 0), color=body, mat=m)
+    g.box('CarBody', (5.8, 1.2, 13.1), (0, 1.9, 0), color=body, mat=m)
+    g.box('CarShoulder', (5.35, .5, 12.6), (0, 2.7, 0), color=body, mat=m)            # narrower upper body, reads as a bevel
     for zz in (-4.2, 4.2):
-        g.cyl('CarWheels', .8 if burnt else 1.15, 5.95, (0, 1.1, zz), 'x', color='rust' if burnt else TYRE)
+        g.cyl('CarWheels', .8 if burnt else 1.25, 6, (0, 1.2 if not burnt else 1.1, zz), 'x', color='rust' if burnt else TYRE)
+        if not burnt:
+            g.cyl('CarHubs', .58, 6.16, (0, 1.2, zz), 'x', color='#96999b', mat='Metal', shadow=False)
     # z0..z1 = cabin roof, f / r = depth of the sloped glass in front and behind
     z0, z1, f, r, h = dict(sedan=(-1.4, 3.2, 2.2, 1.9, 1.5), hatch=(-1.6, 5.2, 2.2, 1.1, 1.6),
                            pickup=(-2.2, 1, 1.8, 0, 1.7), van=(-3.6, 6.4, 1.7, 0, 3))[style]
@@ -57,7 +60,6 @@ def car(k, x, z, yaw, style='sedan', color='red', hood=False, burnt=False, roll=
         g.box('CarCabin', (5.6, h, d), (0, y + h / 2, c), color=body, mat=m)
         g.box('CarWindow', (5.75, 1.2, 2.2), (0, y + 1.6, z0 + 1.5), color=glass)
         g.box('CarRack', (4, .25, .5), (0, y + h + .15, 0), color='metal_dark')
-        g.box('CarRack', (4, .25, .5), (0, y + h + .15, 4), color='metal_dark')
         g.box('CarBox', (3, 1.2, 3), (.3, y + h + .85, 2), (0, 14, 0), color='wood', mat='WoodPlanks')
     else:
         g.box('CarCabin', (5, h, d), (0, y + h / 2, c), color=glass)
@@ -73,12 +75,12 @@ def car(k, x, z, yaw, style='sedan', color='red', hood=False, burnt=False, roll=
         g.box('CarTailgate', (5.8, .8, .35), (0, 3.2, 6.35), color=body, mat=m)
         g.box('CarCargo', (2.6, 1.6, 2.4), (-.7, 3.8, 3), (0, 20, 0), color='wood', mat='WoodPlanks')
     if not burnt:
-        g.box('CarHeadlights', (5.3, .5, .2), (0, 2.35, -6.55), color='white', shadow=False)
-        g.box('CarTaillights', (5.3, .45, .2), (0, 2.35, 6.55), color='red', shadow=False)
+        g.box('CarHeadlights', (5.3, .5, .2), (0, 2.05, -6.6), color='#f2ead2', shadow=False)
+        g.box('CarGrille', (3.1, .62, .25), (0, 2.05, -6.62), color='black', shadow=False)
+        g.box('CarTaillights', (5.3, .45, .2), (0, 2.05, 6.6), color='#c4281c', shadow=False)
     if hood:
         zz = z0 - f - .1; L = zz + 6.4
         g.box('CarEngine', (4.5, .3, L - .5), (0, 2.95, zz - L / 2), color='black')
-        g.cyl('CarEngine', .7, 2.4, (0, 3.1, zz - L / 2), 'x', color='metal', mat='Metal')
         a = math.radians(52)
         g.box('CarHood', (5.3, .2, L), (0, 3 + L / 2 * math.sin(a), zz - L / 2 * math.cos(a)), (52, 0, 0), color=body, mat=m)
     if burnt:
@@ -106,18 +108,13 @@ def bus(k, x, z, yaw):
     c = '#b5762f'
     g.box('BusBody', (7.6, 7.8, 28.4), (.5, 3.85, 0), color=c)
     g.box('BusRoof', (.6, 7, 27.6), (4.5, 3.8, 0), color='white')
-    g.box('BusStripe', (.7, .1, 28), (-1.4, 7.82, 0), color='white', shadow=False)
-    g.box('BusSkirt', (1, .1, 28), (-2.7, 7.82, 0), color='metal_dark', shadow=False)
-    for i in range(7):
-        broken = i in (2, 5)
-        g.box('BusWindow', (2.8, .2, 3), (2, 7.85, -10 + i * 3.7), color='#0d1012' if broken else GLASS, shadow=False)
-        if broken:
-            g.box('BusGlassShard', (1.1, .1, 1), (1.4, 8, -10.7 + i * 3.7), (0, 30, 0), color='#7f9aa3', shadow=False)
-    g.box('BusDoor', (5, .14, 2.4), (.3, 7.87, -13), color='metal_dark', shadow=False)
+    for zz in (-13, 0, 13):
+        g.box('BusRoofRib', (.3, 7.2, .8), (4.85, 3.8, zz), color='#b9b5aa')
+    g.box('BusStripe', (3, 7.9, .3), (-1.6, 3.85, -14.12), color='#2c2d30')
     g.box('BusChassis', (.6, 5.6, 26), (-3.5, 3.8, 0), color='metal_dark', mat='Metal')
     for zz in (-8.5, 8.5):
         g.cyl('BusWheels', 1.55, 7.6, (-3.4, 3.8, zz), 'y', color=TYRE)
-        g.cyl('BusHub', .7, .2, (-3.4, 7.65, zz), 'y', color='metal', mat='Metal')
+        g.cyl('BusAxle', .5, 7.7, (-4.1, 3.8, zz), 'y', color='rust', mat='CorrodedMetal')
     g.box('BusWindshield', (3.6, 6.8, .25), (1.9, 3.8, -14.25), color=GLASS)
     g.box('BusBackWindow', (2.6, 5.6, .25), (2, 3.8, 14.25), color=GLASS)
     for yy in (1.4, 6.3):
@@ -125,7 +122,10 @@ def bus(k, x, z, yaw):
         g.box('BusTaillight', (1, 1, .2), (-2, yy, 14.3), color='red')
     for zz in (-7, 6):
         g.box('BusHatch', (.3, 2.6, 2.6), (4.9, 3.9, zz), color='metal')
-    g.box('BusRust', (2, .1, 5), (-.3, 7.8, 5), color='rust', mat='CorrodedMetal', shadow=False)
+    for zz in (-4.5, 4.5):
+        g.box('BusFrame', (.5, 5.4, .8), (-3.95, 3.8, zz), color='#2f3134', mat='Metal')
+    g.cyl('BusExhaust', .35, 13, (-4, 2, 1), 'z', color='rust', mat='CorrodedMetal')
+    g.box('BusTank', (1, 2.2, 5), (-4, 5.2, 0), color='metal', mat='Metal')
 
 
 def army_truck(k, x, z, yaw):
@@ -144,16 +144,14 @@ def army_truck(k, x, z, yaw):
     g.box('TruckRoofHatch', (2.4, .35, 2), (0, 6.65, -4), color='metal_dark')
     g.box('TruckBed', (7.2, 2, 11.8), (0, 3.3, 3.9), color=OLIVE)
     g.cyl('TruckCanvas', 3.45, 11.4, (0, 4.6, 3.9), 'z', color=CANVAS, mat='Fabric')
-    for zz in (-1.7, 2, 5.8, 9.5):
+    for zz in (-1.7, 3.9, 9.5):
         g.cyl('TruckRib', 3.55, .35, (0, 4.6, zz), 'z', color='#4d5236')
-    g.box('TruckCanvasHole', (2, .3, 1.8), (.5, 7.95, 3.9), (0, 15, 0), color='black', shadow=False)
     g.box('TruckInside', (4.4, 3.4, .3), (0, 5.2, 9.7), color='black')
 
 
 # ---------------------------------------------------------------- small props
 def crate(g, x, z, s=2.4, yaw=0, y=0, color='wood'):
     g.box('Crate', (s, s, s), (x, y + s / 2, z), (0, yaw, 0), color=color, mat='WoodPlanks')
-    g.box('CrateLid', (s + .2, .25, s + .2), (x, y + s, z), (0, yaw, 0), color='wood_dark', mat='WoodPlanks')
 
 
 def tyres(g, x, z, n, lean=0):
@@ -163,11 +161,9 @@ def tyres(g, x, z, n, lean=0):
     g.cyl('TyreHole', .65, .1, (x + lean * (n - 1), n * .76 + .05, z + (-.1 if n % 2 else .12)), color='#0d0e0f', shadow=False)
 
 
-def jersey(g, x, z, yaw=0, l=7.6, stripe='orange'):
+def jersey(g, x, z, yaw=0, l=7.6):
     g.box('BarrierBase', (l, 1, 1.9), (x, .5, z), (0, yaw, 0), color='concrete_dark', mat='Concrete')
     g.box('BarrierTop', (l, 2.2, 1), (x, 2.1, z), (0, yaw, 0), color='concrete', mat='Concrete')
-    if stripe:
-        g.box('BarrierStripe', (l * .5, .12, 1.06), (x, 3.2, z), (0, yaw, 0), color=stripe, shadow=False)
 
 
 def sawhorse(g, x, z, yaw=0, l=6, text=None):
@@ -193,7 +189,6 @@ def cart(k, x, z, yaw, tipped):
     g = Group(k, x, z, yaw, .75 if tipped else 0, 0, 90 if tipped else 0)
     y = 0 if tipped else 1.9
     g.box('CartBasket', (1.4, 1.2, 2.4), (0, y, 0), color='metal', mat='DiamondPlate')
-    g.box('CartInside', (1.1, .1, 2.1), (0, y + .6, 0), color='metal_dark', shadow=False)
     g.box('CartHandle', (1.5, .22, .22), (0, y + .75, 1.4), color='red')
     if not tipped:
         g.box('CartFrame', (1.1, .9, 1.9), (0, .65, 0), color='metal_dark')
@@ -262,12 +257,6 @@ def power_pole(k, x, z, yaw, pitch=0, y=.5, L=17):
     g.cyl('PowerPoleTransformer', .5, 1.4, (.7, .2, -L + 9), 'z', color='metal', mat='Metal')
 
 
-def wire(k, pts):
-    for (a, b), (c, d) in zip(pts, pts[1:]):
-        k.box('Wire', (.16, .1, math.hypot(c - a, d - b) + .1), ((a + c) / 2, .14, (b + d) / 2),
-              (0, math.degrees(math.atan2(c - a, d - b)), 0), color='black', shadow=False)
-
-
 # ---------------------------------------------------------------- placement
 def build(k):
     X, Z = (lambda c: ('x', c)), (lambda c: ('z', c))
@@ -290,13 +279,12 @@ def build(k):
     x, z = spot(k, X(84), 1, 40, 8, 15); car(k, x, z, 175, 'van', 'plaster')
     x, z = spot(k, X(84), -1, 111, 8, 2); sawhorse(Group(k, x, z), 0, -.3, l=7.4, text='ROAD CLOSED')
     # -- west street x = -84
-    x, z = spot(k, X(-84), -1, -111, 8, 6); g = Group(k, x, z); jersey(g, 0, -1.8, 0); jersey(g, 0, 1.6, 4, stripe='white')
+    x, z = spot(k, X(-84), -1, -111, 8, 6); g = Group(k, x, z); jersey(g, 0, -1.8, 0); jersey(g, 0, 1.6, 4)
     x, z = spot(k, X(-84), 1, -42, 8, 15); car(k, x, z, 3, 'sedan', 'paint', roll=-1)
     power_pole(k, -69.6, -45.2, 74, 13, 1.7, L=18)                                       # fell on that car
-    wire(k, [(-87, -39), (-90, -35), (-89, -30), (-92, -25), (-91, -20)])
     x, z = spot(k, X(-84), -1, 44, 8, 15); car(k, x, z, -6, 'hatch', 'orange')
     x, z = spot(k, X(-84), 1, 111, 8, 8); g = Group(k, x, z)
-    tyres(g, -2.4, -2.2, 4, .08); tyres(g, .8, -2.4, 3); tyres(g, -.9, .8, 5, -.06); tyres(g, 2.4, .8, 2)
+    tyres(g, -2.4, -2.2, 4, .08); tyres(g, .8, -2.4, 3); tyres(g, -.9, .8, 4, -.06); tyres(g, 2.4, .8, 2)
     # -- north street z = -84
     x, z = spot(k, Z(-84), -1, -111, 8, 15); car(k, x, z, 264, 'pickup', 'rust', hood=True)
     x, z = spot(k, Z(-84), 1, -44, 8, 15); car(k, x, z, 266, 'van', 'plaster_green', roll=1)
@@ -310,7 +298,7 @@ def build(k):
         cart(k, x + dx, z + dz, yy, False)
     # -- ring road: 6 deep at most, so that 14 stay free
     x, z = spot(k, X(138), 1, -44, 6, 14); car(k, x - .05, z, 0, 'sedan', 'plaster_green')
-    x, z = spot(k, X(-138), -1, -48, 6, 9); g = Group(k, x, z); jersey(g, -1.6, 0, 90, 8.6); tyres(g, 1.3, -2, 4); tyres(g, 1.3, 1.6, 2)
+    x, z = spot(k, X(-138), -1, -48, 6, 9); g = Group(k, x, z); jersey(g, -1.6, 0, 90, 8.6); tyres(g, 1.3, -2, 3); tyres(g, 1.3, 1.6, 2)
     x, z = spot(k, X(-138), -1, 44, 6, 14); car(k, x + .05, z, 0, 'sedan', 'blue', hood=True)
     x, z = spot(k, Z(-138), -1, -44, 6, 10); g = Group(k, x, z); jersey(g, 0, -1.6, 0, 9); crate(g, -2.6, 1, 3, 6); crate(g, 1.4, 1.1, 2.5, -9)
     x, z = spot(k, Z(-138), -1, 44, 6, 14); car(k, x, z + .05, 90, 'van', 'plaster_blue')
@@ -321,10 +309,10 @@ def build(k):
     warm = ('window_lit', 34, 2)
     S, N, W, E = 180, 0, 90, -90     # direction of the arm
     for a in ((13.2, 30, W, 'ok', warm), (13.2, -32, W, 'lean'), (-13.2, -100, E, 'ok'), (13.2, 100, W, 'broken'),
-              (-32, 13.2, N, 'broken'), (30, -13.2, S, 'ok', warm), (-100, -13.2, S, 'lean'), 
-              (72.8, 62, E, 'ok'), (95.2, -24, W, 'broken'), (72.8, -102, E, 'lean'), (-95.2, 24, E, 'ok'), (-72.8, 62, W, 'lean'),
+              (30, -13.2, S, 'ok', warm), (-100, -13.2, S, 'lean'), 
+              (72.8, 62, E, 'ok'), (95.2, -24, W, 'broken'), (-95.2, 24, E, 'ok'), (-72.8, 62, W, 'lean'),
               (-95.2, -62, E, 'ok', warm), (-60, -72.8, N, 'fallen'), (104, -95.2, S, 'broken'),
-              (-62, 95.2, N, 'ok'), (62, 72.8, S, 'ok'), (128.8, 26, E, 'ok'), (128.8, -66, E, 'broken'),
+              (62, 72.8, S, 'ok'), (128.8, 26, E, 'ok'), 
               (-128.8, -26, W, 'lean'), (26, 128.8, S, 'ok'), (-24, -128.8, N, 'ok'), ):
         lamp(k, *a)
     # -- traffic lights
@@ -339,8 +327,7 @@ def build(k):
     road_sign(k, 128.6, 97, 0, 'DEAD END', color='yellow', lean=-6)
     road_sign(k, -100, 14, 0, 'CITY EXIT', color='blue', tc='white', w=5)
     # -- loose clutter, low or thin
-    for i, (x, z) in enumerate(((3, -69), (-1, -66), (4.5, -40), (-5, 101), (-3, 119), (80, 107), (86, 110), (91, 113), (76, -36), (82, -53), (52, 2), (-34, -4))):
+    for i, (x, z) in enumerate(((3, -69), (4.5, -40), (-5, 101), (-3, 119), (86, 110), (76, -36), (52, 2), (-34, -4))):
         cone(k, x, z, i % 3 == 1, 40 * i)
     cart(k, 88, 63, 60, True); cart(k, -20, 88, 15, True); cart(k, -134, 20, 100, True)
     power_pole(k, 62, -146 + 21, 28, 0, .5, 16)
-    wire(k, [(55, -139), (50, -135), (45, -136), (40, -132)])
