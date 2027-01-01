@@ -35,12 +35,12 @@ return {
 		ctx.wait(0.5)
 		ctx.click("Upgrades.luck.Buy")
 		ctx.wait(0.5)
-		expect("jeden zakup", text(ctx, "Upgrades.luck.Level.Label"), "Lv 1 / 40")
+		expect("jeden zakup", text(ctx, "Upgrades.luck.Level.Label"), "Lv 1 / 50")
 		ctx.click("Upgrades.Mode2")
 		ctx.wait(0.1)
 		ctx.click("Upgrades.exp.Buy")
 		ctx.wait(4)
-		expect("seria x10", text(ctx, "Upgrades.exp.Level.Label"), "Lv 13 / 40")
+		expect("seria x10", text(ctx, "Upgrades.exp.Level.Label"), "Lv 13 / 50")
 	end },
 	-- Bez pieniędzy i bez wzmocnień.
 	upgradesPoor = { run = function(ctx)

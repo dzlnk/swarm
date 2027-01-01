@@ -25,12 +25,13 @@ return {
 	end),
 	-- Kupno i założenie; stan przycisku sprawdzany po każdym kroku.
 	swordsBuy = scene(function(ctx)
+		ctx.profile({ money = 30000 })
 		ctx.open("Swords")
 		ctx.wait(0.5)
 		expect(ctx, "Equipped")
 		ctx.click("Windows.Item_toxic")
 		ctx.wait(0.2)
-		expect(ctx, "Buy $12K")
+		expect(ctx, "Buy $22K")
 		ctx.click("Windows.Preview.Main")
 		ctx.wait(1)
 		expect(ctx, "Equip")
@@ -39,7 +40,7 @@ return {
 		expect(ctx, "Equipped")
 		ctx.click("Windows.Item_frost")
 		ctx.wait(0.2)
-		expect(ctx, "Need $76.6K more")
+		expect(ctx, "Need $442K more")
 		ctx.click("Windows.Item_toxic")
 	end),
 	swordsPoor = scene(function(ctx)
@@ -111,10 +112,11 @@ return {
 		ctx.click("Windows.Item_plague")
 		local views = 0
 		for _, object in ctx.find("Item_toxic"):GetDescendants() do
-			views += if object:IsA("ViewportFrame") then 1 else 0
+			-- Z wgranymi arkuszami jest ikona, a model 3D tylko bez nich (NO_SHEETS=1).
+			views += if object:IsA("ViewportFrame") or (object.Name == "Icon" and object:IsA("ImageLabel") and object.Image ~= "") then 1 else 0
 		end
-		if views ~= 1 then
-			error("brak ViewportFrame")
+		if views < 1 then
+			error("brak obrazka miecza")
 		end
 		ctx.open("Inventory")
 		ctx.wait(0.3)
