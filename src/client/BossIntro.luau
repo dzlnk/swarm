@@ -275,7 +275,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 	local lead = 0
 	for _, part in Catalog[key].parts do
 		if part.name == headPart.Name then
-			lead = math.max(0, (part.size.z / 2 - part.center.z) / height - 0.35)
+			lead = math.max(0, (part.size.Z / 2 - part.center.Z) / height - 0.35)
 		end
 	end
 	local ahead, away = Vector3.new(0, 0, -lead * 0.75), 1 + lead * 0.45
