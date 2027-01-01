@@ -13,6 +13,7 @@ local AROUND_EYE = 5
 local HIDDEN = 0.85
 local SPEED = 9
 local EYES_UP = 1.5
+local CINEMATIC_REACH = 12
 
 type Item = { part: BasePart, cframe: CFrame, half: Vector3, fade: number, seen: number, active: boolean }
 
@@ -139,9 +140,13 @@ local function update(dt: number)
 	local camera = workspace.CurrentCamera
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if source and camera and root and root:IsA("BasePart") and player:GetAttribute("Cinematic") ~= true then
+	local cinematic = player:GetAttribute("Cinematic") == true
+	if source and camera and (cinematic or (root and root:IsA("BasePart"))) then
 		local eye = camera.CFrame.Position
-		local move = root.CFrame.Position + Vector3.new(0, EYES_UP, 0) - eye
+		-- W scenie z bossem liczy się to, co stoi tuż przed obiektywem.
+		local move = if cinematic
+			then camera.CFrame.LookVector * CINEMATIC_REACH
+			else (root :: BasePart).CFrame.Position + Vector3.new(0, EYES_UP, 0) - eye
 		local length = move.Magnitude
 		if length > 1 and length < 70 then
 			-- Ściana tuż za postacią ma zostać widoczna.
