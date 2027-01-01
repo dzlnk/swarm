@@ -1,5 +1,6 @@
 --!strict
 -- HUD w lobby: duże przyciski okien, pieniądze i mnożniki, PLAY oraz droga do następnej areny.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require("./Kit")
@@ -47,7 +48,8 @@ end
 local function canUpgrade(profile: any): boolean
 	for _, perma in Perma.List do
 		local price = Perma.price(perma.id, profile.perma[perma.id] or 0)
-		if price and price <= profile.money then
+		local locked = perma.id == "luck" and Players.LocalPlayer:GetAttribute("NoPaidLuck") == true
+		if price and price <= profile.money and not locked then
 			return true
 		end
 	end

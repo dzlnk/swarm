@@ -10,6 +10,8 @@ Icons.Ids = {
 	icons2 = "",
 	icons3 = "",
 	icons4 = "",
+	icons5 = "",
+	icons6 = "",
 	arenas = "",
 	checker = "",
 	studs = "",
@@ -25,11 +27,17 @@ local EMOJI: { [string]: string } = {
 	starter = "🎁", hunter = "🧪", legend = "👑", chest = "🧰", chest_open = "✨", clock = "⏰",
 	potion = "🧪", medal = "🏅", revive = "❤️", people = "👥",
 	up_damage = "💥", up_rate = "⚡", up_pierce = "🎯", up_blades = "🌪️", up_aura = "☣️", up_hp = "❤️",
-	up_regen = "🌿", up_armor = "🛡️", up_speed = "👟", up_pickup = "🧲", up_heal = "🩹", up_reach = "⚔️", up_bolts = "🔮", up_lifesteal = "🩸", up_crit = "🎯",
+	up_regen = "🌿", up_armor = "🛡️", up_speed = "👟", up_pickup = "🧲", up_heal = "🩹", up_reach = "⚔️", up_bolts = "🔮", up_lifesteal = "🩸", up_might = "👑", up_crit = "🎯",
 }
 
 function Icons.has(name: string): boolean
 	return IconMap[name] ~= nil
+end
+
+-- Czy arkusz z tą ikoną jest już wgrany.
+function Icons.ready(name: string): boolean
+	local entry = IconMap[name]
+	return entry ~= nil and (Icons.Ids[entry[1]] or "") ~= ""
 end
 
 function Icons.emoji(name: string): string

@@ -208,7 +208,15 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 			card.now.Text = times(Perma.multiplier(id, level))
 			card.extra.Visible = count > 1 and not busy
 			card.extraText.Text = "+" .. count
-			if price then
+			if id == "luck" and ctx.player:GetAttribute("NoPaidLuck") == true then
+				-- Kraj gracza nie pozwala na płatne losowanie; serwer i tak odmówi zakupu.
+				card.extra.Visible = false
+				button.set("Locked", C.grey, false)
+				button.label.TextColor3 = C.white
+				if button.icon then
+					Kit.setIcon(button.icon, "lock")
+				end
+			elseif price then
 				card.after.Text = times(Perma.multiplier(id, level + math.max(count, 1)))
 				local rich = count > 0
 				button.set(Kit.short(if rich then total else price), if not rich then Kit.darken(C.grey, 0.35) elseif busy then Kit.darken(C.green, 0.3) else C.green)

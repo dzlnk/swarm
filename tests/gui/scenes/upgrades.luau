@@ -21,6 +21,13 @@ return {
 	upgrades = { run = function(ctx)
 		ctx.open("Upgrades")
 	end },
+	-- Kraj bez płatnych losowań: szczęścia nie da się kupić, a lobby nie zachęca do niego wykrzyknikiem.
+	upgradesNoLuck = { run = function(ctx)
+		ctx.set({ NoPaidLuck = true })
+		ctx.profile({ money = 420, perma = { money = 20, exp = 20, luck = 0, power = 20, health = 50 } })
+		ctx.open("Upgrades")
+		ctx.wait(0.3)
+	end },
 	-- Seria x10, potem pojedynczy zakup; wszystkie wzmocnienia włączone.
 	upgradesBuy = { run = function(ctx)
 		ctx.profile({ money = 48000, boosts = { money2 = 754, exp2 = 5400, luck2 = 61 } })

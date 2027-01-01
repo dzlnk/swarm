@@ -129,6 +129,9 @@ end
 -- przedmiotach. Bez wyraźnej zgody (także po błędzie) nie pokazujemy go wcale.
 local policyAllows: boolean? = nil
 local function luckAllowed(player: Player): boolean
+	if player:GetAttribute("NoPaidLuck") == true then
+		return false
+	end
 	if policyAllows ~= nil then
 		return policyAllows
 	end

@@ -548,10 +548,13 @@ function Kit.art(parent: Instance, options: Props): Frame
 	return art
 end
 
--- Miecz albo zbroja w 3D z ReplicatedStorage.Gear; gdy modelu brak, ikona.
+-- Miecz albo zbroja: ikona z arkusza, bez niej model 3D z ReplicatedStorage.Gear, na końcu ogólna ikona.
 function Kit.item(parent: Instance, itemId: string, options: Props): GuiObject
 	local item = (Items.ById :: any)[itemId]
 	local sword = item ~= nil and item.kind == "sword"
+	if Icons.ready("item_" .. itemId) then
+		return Kit.icon(parent, "item_" .. itemId, options)
+	end
 	local gear = ReplicatedStorage:FindFirstChild("Gear")
 	local folder = gear and gear:FindFirstChild(if sword then "Swords" else "Armors")
 	local model = folder and folder:FindFirstChild(itemId)
