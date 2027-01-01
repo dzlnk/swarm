@@ -6,17 +6,17 @@ local IconMap = require("./IconMap")
 local Icons = {}
 
 Icons.Ids = {
-	icons1 = "",
-	icons2 = "",
-	icons3 = "",
-	icons4 = "",
-	icons5 = "",
-	icons6 = "",
-	arenas = "",
-	checker = "",
-	studs = "",
-	rays = "",
-	glow = "",
+	icons1 = "rbxassetid://78745237572715",
+	icons2 = "rbxassetid://80676281918538",
+	icons3 = "rbxassetid://74805735319712",
+	icons4 = "rbxassetid://113184614600240",
+	icons5 = "rbxassetid://84373589685604",
+	icons6 = "rbxassetid://88513779887504",
+	arenas = "rbxassetid://88695973098405",
+	checker = "rbxassetid://124186000916174",
+	studs = "rbxassetid://93526712009020",
+	rays = "rbxassetid://127032297137681",
+	glow = "rbxassetid://116849672309833",
 } :: { [string]: string }
 
 local EMOJI: { [string]: string } = {
