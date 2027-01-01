@@ -320,7 +320,16 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		local target = ground:PointToWorldSpace(Vector3.new(0, 0.46, 0) * height)
 		for i = 1, 8 do
 			local eye = ground:PointToWorldSpace(orbit(i / 8, 1) * height)
-			if Workspace:Raycast(target, eye - target, sight) then
+			-- both flanks count too, or a corner could cover half of him
+			local flank = (eye - target):Cross(Vector3.yAxis).Unit * height * 0.4
+			local blocked = false
+			for _, offset in { Vector3.zero, flank, -flank } do
+				if Workspace:Raycast(target + offset, eye - target - offset * 0.8, sight) then
+					blocked = true
+					break
+				end
+			end
+			if blocked then
 				break
 			end
 			free = i / 8
