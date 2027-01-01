@@ -508,6 +508,10 @@ function Sim.spawnEnemy(self: Sim, kind: string, x: number, z: number): Enemy
 	local hp = def.hp * self.arena.power * Config.HpPerWave ^ grown
 	local extraHp = if def.style == "boss" then Config.ExtraPlayerBossHp else Config.ExtraPlayerEnemyHp
 	hp *= 1 + extraHp * math.max(0, self:playerCount() - 1)
+	local damage = def.damage * self.arena.power * Config.DamagePerWave ^ grown
+	if self.arena.power == 1 and grown < Config.EasyStart.untilWave - 1 then
+		damage *= Config.EasyStart.damage + (1 - Config.EasyStart.damage) * grown / (Config.EasyStart.untilWave - 1)
+	end
 	local enemy: Enemy = {
 		id = newEnemyId(self),
 		kind = kind,
@@ -516,7 +520,7 @@ function Sim.spawnEnemy(self: Sim, kind: string, x: number, z: number): Enemy
 		z = z,
 		hp = hp,
 		maxHp = hp,
-		damage = def.damage * self.arena.power * Config.DamagePerWave ^ grown,
+		damage = damage,
 		attackTimer = 0,
 		strikeAt = nil,
 		victim = nil,

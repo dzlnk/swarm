@@ -21,6 +21,7 @@ for _, upgrade in Upgrades.List do
 end
 
 -- Balans często się zmienia, a tu sprawdzamy zasady, więc liczby są tu stałe.
+Config.EasyStart.damage = 1
 Config.Player.hp = 100
 Config.Player.pickup = 9
 Config.Player.respawnSeconds = 20

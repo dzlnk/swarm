@@ -496,7 +496,20 @@ local function startBlend(camera: Camera, seconds: number)
 	blendLeft = seconds
 end
 
+-- Zwykła kamera Robloxa przejmuje ten kierunek patrzenia: lekko z góry, zza pleców.
+local function lookFromBehind(camera: Camera, root: BasePart)
+	local position = root.CFrame.Position + Vector3.new(0, 1.5, 0)
+	camera.CFrame = CFrame.lookAt(position + CFrame.Angles(0, yawOf(root), 0) * Vector3.new(0, 5, 14), position)
+end
+
+local lobbyRoot: BasePart? = nil
+
 local function useLobbyCamera(camera: Camera)
+	local root = rootOf(player)
+	if root and root ~= lobbyRoot then
+		lobbyRoot = root
+		lookFromBehind(camera, root)
+	end
 	if camera.CameraType ~= Enum.CameraType.Custom then
 		camera.CameraType = Enum.CameraType.Custom
 	end
@@ -523,13 +536,7 @@ local function leaveRun(camera: Camera)
 	setMouse("free")
 	setFade(nil, 0)
 	camera.FieldOfView = FOV
-	-- Zwykła kamera przejmuje ten kierunek patrzenia.
-	local root = rootOf(player)
-	if root then
-		local facing = yawOf(root)
-		local position = root.CFrame.Position + Vector3.new(0, 1.5, 0)
-		camera.CFrame = CFrame.lookAt(position + CFrame.Angles(0, facing, 0) * Vector3.new(0, 5, 14), position)
-	end
+	lobbyRoot = nil
 	useLobbyCamera(camera)
 end
 

@@ -721,7 +721,7 @@ local function updateSpits(dt: number)
 		local arc = 4 + math.sqrt(dx * dx + dz * dz) * 0.22
 		for tail = 0, 2 do
 			local s = math.max(t - tail * 0.045, 0)
-			local size = 1.5 - tail * 0.4
+			local size = 0.9 - tail * 0.22
 			put(
 				orbs,
 				CFrame.new(item.x + dx * s, 4 * (1 - s) + 0.4 + arc * 4 * s * (1 - s), item.z + dz * s),
@@ -1000,7 +1000,7 @@ local function updateAura(owner: Host)
 		local beat = 0.5 + 0.5 * math.sin(time * 3)
 		ring(spot + Vector3.new(0, FLOOR - 0.04, 0), 0, radius * 1.35, 0.05, color, 0.78 + 0.08 * beat)
 		ring(spot + Vector3.new(0, FLOOR, 0), radius * (1.35 + 0.1 * beat) - 0.3, radius * (1.35 + 0.1 * beat), 0.06, color, 0.35 + 0.2 * beat)
-		auraLight.Brightness = 1.6 + beat
+		auraLight.Brightness = 0.6 + 0.4 * beat
 		move(auraPart, CFrame.new(at + Vector3.new(0, 1, 0)))
 	end
 end
@@ -1671,7 +1671,7 @@ function BossShow.start(newHost: Host?)
 	auraEmbers.LightInfluence = 0
 	auraEmbers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.1), NumberSequenceKeypoint.new(1, 0) })
 	auraLight = Instance.new("PointLight")
-	auraLight.Range = 26
+	auraLight.Range = 18
 	auraLight.Shadows = false
 	auraLight.Enabled = false
 	auraLight.Parent = auraPart
