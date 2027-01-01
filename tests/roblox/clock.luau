@@ -1,6 +1,7 @@
 -- Wirtualny czas i wątki. Czas płynie tylko, gdy test wywoła World:step().
 local M = {
 	now = 0,
+	epoch = 1.7e9, -- czas uniksowy startu serwera
 	deferred = false, -- Workspace.SignalBehavior = Deferred
 	peer = nil :: any, -- „komputer” (serwer albo klient), którego kod właśnie działa
 	errors = {} :: { string },

@@ -1,5 +1,5 @@
 --!strict
--- Kamera z góry w czasie rundy, zwykła kamera Robloxa w lobby.
+-- Kamera zza ramienia w czasie rundy, zwykła kamera Robloxa w lobby.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -7,88 +7,88 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local OFFSET = Vector3.new(0, 37, 22)
-local FOCUS_Y = 3 -- stała wysokość, żeby skok nie bujał kamerą
-local FOLLOW_RATE = 10
-local SNAP_DISTANCE = 80
--- Poniżej tych proporcji ekranu (szer./wys.) kamera się oddala.
-local FULL_ASPECT = 0.85
-local MAX_ZOOM_OUT = 1.8
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
-local CHECK_SECONDS = 0.1
-local FADE_AMOUNT = 0.8
-local FADE_RATE = 5 -- pełne przejście trwa 1/5 s
-local LOW_TOP = 5 -- niższe rzeczy (auta, skrzynki, jezdnia) nie zasłaniają postaci
-local COVER_TOP = 7 -- dopiero taka wysokość zasłania całą postać
-local GROUP_MARGIN = 4.5 -- markizy i szyldy wystają poza przeszkodę
-local JOIN_GAP = 1
-local MAX_GROUP_SIZE = 46
-local WALL_PIECE = 20
--- Budynek znika też wtedy, gdy zasłania tylko najbliższe otoczenie gracza.
-local SIDE_MARGIN = 3
-local BEHIND_MARGIN = 4
-local KEEP_MARGIN = 1.5 -- zapas przeciw migotaniu na granicy
+local DISTANCE = 10
+local SHOULDER = 1.8 -- w prawo od postaci
+local SHOULDER_UP = 0.8
+local PIVOT_UP = 2.2 -- nad środkiem HumanoidRootPart
+local FOV = 70
+local START_PITCH = -0.16
+local MIN_PITCH, MAX_PITCH = -1.15, 0.8
+-- Na pionowym ekranie telefonu kamera się oddala i staje bardziej za plecami.
+local FULL_ASPECT = 0.9
+local MAX_ZOOM_OUT = 1.45
 
-local SHAKE_SECONDS = 0.25
-local SHAKE_STUDS = 0.6
+local MOUSE_SPEED = math.rad(0.4) -- na piksel
+local TOUCH_SPEED = math.rad(190) -- na przeciągnięcie przez krótszy bok ekranu
+local PAD_SPEED = Vector2.new(math.rad(210), math.rad(130)) -- na sekundę
+local PAD_DEAD_ZONE = 0.14
+local PITCH_RATIO = 0.8
 
-type Box = { minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number }
-export type Group = {
-	parts: { BasePart },
-	guis: { SurfaceGui }, -- napisy nie reagują na przezroczystość części
-	covers: { Box },
-	area: Box, -- wspólny obrys covers
-	amount: number,
-	wanted: boolean,
-}
+local CAMERA_RADIUS = 0.4
+local GROUND_CLEARANCE = 0.8
+local WHISKERS = { -0.42, -0.2, 0.2, 0.42 } -- radiany; wyczuwają narożnik, zanim zasłoni postać
+local WHISKER_FADE = 0.6
+local PULL_IN, PUSH_OUT = 16, 5
+local PUSH_OUT_DELAY = 0.12
+local THIN = 2 -- słupy i latarnie nie ruszają kamerą
+local FADE_NEAR, FADE_FAR = 2.2, 4.8 -- postać znika, gdy kamera na nią wjeżdża
+
+local TURN_RATE = 20
+local FOLLOW_Y = 14 -- skok nie szarpie obrazem
+local SNAP_DISTANCE = 30
+local BLEND_SECONDS = 0.55
+local CINEMATIC_LIMIT = Config.BossIntroSeconds + 6 -- gdyby intro nie oddało kamery
+
+local KICK_FOV = 9
+local KICK_IN, KICK_OUT = 0.08, 0.6
+
+export type Box = { minX: number, maxX: number, minY: number, maxY: number, minZ: number, maxZ: number }
 
 local CameraRig = {}
 
 local player = Players.LocalPlayer
-local groups: { Group } = {}
+local started = false
 
-local state: Instance? = nil
 local active = false
-local focus: Vector3? = nil
+local yaw, pitch = 0, START_PITCH
 local followed: Player? = nil
-local sinceCheck = 0
-local shake = 0
+local lastRoot: BasePart? = nil
+local pivot: Vector3? = nil
+local distance = DISTANCE
+local shoulder = 1
+local pushDelay = 0
 
-local function rootOf(who: Player?): BasePart?
-	local character = who and who.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root else nil
-end
+local blendFrom: CFrame? = nil
+local blendFov = FOV
+local blendLeft = 0
 
-local function chooseFollowed(phase: string)
-	if phase ~= "Playing" then
-		-- Po rundzie nikt nie ma Alive, więc zostajemy przy ostatniej osobie.
-		if not rootOf(followed) then
-			followed = player
-		end
-		return
-	end
-	if player:GetAttribute("Alive") == true then
-		followed = player
-		return
-	end
-	local current = followed
-	if current and current ~= player and current:GetAttribute("Alive") == true and rootOf(current) then
-		return
-	end
-	followed = player
-	local nearest = math.huge
-	for _, other in Players:GetPlayers() do
-		local root = rootOf(other)
-		if other ~= player and root and other:GetAttribute("Alive") == true then
-			local distance = if focus then (root.Position - focus).Magnitude else 0
-			if distance < nearest then
-				nearest = distance
-				followed = other
-			end
-		end
-	end
-end
+local cinematicFor = 0
+local sinceLobbyCheck = math.huge
+
+local shakeAmount, shakeLeft, shakeSeconds = 0, 0, 1
+local kickAge = math.huge
+
+local focused = true
+local altHeld = false
+local mouseMode = ""
+local skipMouse = 0
+local lookTouch: InputObject? = nil
+local lastTouch = Vector2.zero
+local touchDelta = Vector2.zero
+local stick = Vector2.zero
+local gameSettings: any = nil
+
+local boxes: { Box } = {}
+local boxesArena = ""
+local boxesCount = -1
+local sinceBoxes = 0
+
+local fadedCharacter: Model? = nil
+
+-- Kolizje -----------------------------------------------------------------
+-- Liczone z pudełek, bo przeszkody są niewidzialne i mogą mieć wyłączone CanQuery.
 
 local function boxOf(part: BasePart): Box
 	local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = part.CFrame:GetComponents()
@@ -99,167 +99,200 @@ local function boxOf(part: BasePart): Box
 	return { minX = x - hx, maxX = x + hx, minY = y - hy, maxY = y + hy, minZ = z - hz, maxZ = z + hz }
 end
 
-local function union(a: Box, b: Box): Box
-	return {
-		minX = math.min(a.minX, b.minX),
-		maxX = math.max(a.maxX, b.maxX),
-		minY = math.min(a.minY, b.minY),
-		maxY = math.max(a.maxY, b.maxY),
-		minZ = math.min(a.minZ, b.minZ),
-		maxZ = math.max(a.maxZ, b.maxZ),
-	}
-end
-
--- Obrysy budynków z przeszkód: stykające się pudełka to jeden budynek,
--- a długi mur wokół miasta dzielimy na odcinki.
-local function footprintsOf(obstacles: Instance?): { { Box } }
-	local result: { { Box } } = {}
-	local areas: { Box } = {}
-	for _, part in if obstacles then obstacles:GetDescendants() else {} do
-		if not part:IsA("BasePart") then
+-- Jaka część odcinka (0..1) jest wolna, zanim kula kamery dotknie pudełka.
+function CameraRig.sweep(list: { Box }, from: Vector3, move: Vector3, radius: number): number
+	local best = 1
+	local fx, fy, fz = from.X, from.Y, from.Z
+	local ix = if math.abs(move.X) > 1e-6 then 1 / move.X else 1e6
+	local iy = if math.abs(move.Y) > 1e-6 then 1 / move.Y else 1e6
+	local iz = if math.abs(move.Z) > 1e-6 then 1 / move.Z else 1e6
+	for _, box in list do
+		local x1, x2 = (box.minX - radius - fx) * ix, (box.maxX + radius - fx) * ix
+		local y1, y2 = (box.minY - radius - fy) * iy, (box.maxY + radius - fy) * iy
+		local z1, z2 = (box.minZ - radius - fz) * iz, (box.maxZ + radius - fz) * iz
+		local enter = math.max(math.min(x1, x2), math.min(y1, y2), math.min(z1, z2))
+		local leave = math.min(math.max(x1, x2), math.max(y1, y2), math.max(z1, z2))
+		if enter >= leave or leave <= 0 or enter >= best then
 			continue
 		end
-		local box = boxOf(part)
-		local sizeX, sizeZ = box.maxX - box.minX, box.maxZ - box.minZ
-		if math.max(sizeX, sizeZ) > MAX_GROUP_SIZE then
-			local nx, nz = math.ceil(sizeX / WALL_PIECE), math.ceil(sizeZ / WALL_PIECE)
-			for i = 0, nx - 1 do
-				for j = 0, nz - 1 do
-					local piece = table.clone(box)
-					piece.minX = box.minX + sizeX * i / nx
-					piece.maxX = box.minX + sizeX * (i + 1) / nx
-					piece.minZ = box.minZ + sizeZ * j / nz
-					piece.maxZ = box.minZ + sizeZ * (j + 1) / nz
-					table.insert(result, { piece })
-					-- Odcinki muru nie łączą się z niczym.
-					table.insert(areas, { minX = 0, maxX = math.huge, minY = 0, maxY = 0, minZ = 0, maxZ = 0 })
-				end
-			end
+		if enter >= 0 then
+			best = enter
 			continue
 		end
-		local boxes, area = { box }, box
-		local i = 1
-		while i <= #result do
-			local joined = union(area, areas[i])
-			local touches = false
-			if math.max(joined.maxX - joined.minX, joined.maxZ - joined.minZ) <= MAX_GROUP_SIZE then
-				for _, a in boxes do
-					for _, b in result[i] do
-						if
-							a.minX - b.maxX <= JOIN_GAP
-							and b.minX - a.maxX <= JOIN_GAP
-							and a.minZ - b.maxZ <= JOIN_GAP
-							and b.minZ - a.maxZ <= JOIN_GAP
-						then
-							touches = true
-						end
-					end
-				end
-			end
-			if touches then
-				table.move(result[i], 1, #result[i], #boxes + 1, boxes)
-				area = joined
-				table.remove(result, i)
-				table.remove(areas, i)
-				i = 1 -- większy budynek może teraz stykać się z wcześniejszymi
-			else
-				i += 1
-			end
-		end
-		table.insert(result, boxes)
-		table.insert(areas, area)
-	end
-	return result
-end
-
--- Liczone raz: miasto się nie zmienia. `pause` rozkłada pracę na klatki.
-function CameraRig.buildGroups(map: Instance, pause: (() -> ())?): { Group }
-	local obstacles = map:FindFirstChild("Obstacles")
-	local footprints = footprintsOf(obstacles)
-	local byFootprint: { [number]: Group } = {}
-	local result: { Group } = {}
-	local checked = 0
-	for _, part in map:GetDescendants() do
-		if not part:IsA("BasePart") or part.Transparency >= 1 then
-			continue
-		end
-		if obstacles and part:IsDescendantOf(obstacles) then
-			continue
-		end
-		checked += 1
-		if pause and checked % 150 == 0 then
-			pause()
-		end
-		local box = boxOf(part)
-		local isLow = box.maxY < LOW_TOP
-		-- Okna parteru są niskie, ale wiszą na ścianie i muszą zniknąć razem z nią.
-		if isLow and box.minY < 1.2 then
-			continue
-		end
-		local x, z = (box.minX + box.maxX) / 2, (box.minZ + box.maxZ) / 2
-		local best, index = if isLow then 1 else GROUP_MARGIN, nil
-		for i, boxes in footprints do
-			for _, foot in boxes do
-				local dx = math.max(foot.minX - x, x - foot.maxX, 0)
-				local dz = math.max(foot.minZ - z, z - foot.maxZ, 0)
-				local distance = math.max(dx, dz)
-				if distance < best or (distance == best and not index) then
-					best, index = distance, i
-				end
-			end
-		end
-		-- Słupy, kable i belki są za cienkie, żeby coś zasłonić.
-		local sizes = { box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ }
-		table.sort(sizes)
-		local isCover = box.maxY >= COVER_TOP and sizes[2] >= 1.5
-		if not index and (not isCover or sizes[2] < 4) then
-			continue
-		end
-		local group = if index then byFootprint[index] else nil
-		if not group then
-			local new: Group = { parts = {}, guis = {}, covers = {}, area = box, amount = 0, wanted = false }
-			group = new
-			table.insert(result, new)
-			if index then
-				byFootprint[index] = new
-			end
-		end
-		assert(group)
-		table.insert(group.parts, part)
-		for _, child in part:GetChildren() do
-			if child:IsA("SurfaceGui") then
-				table.insert(group.guis, child)
-			end
-		end
-		if isCover then
-			group.area = if #group.covers == 0 then box else union(group.area, box)
-			table.insert(group.covers, box)
+		-- Start już przy ścianie: od niej wolno odejść, w nią nie.
+		local west, east = fx - (box.minX - radius), box.maxX + radius - fx
+		local north, south = fz - (box.minZ - radius), box.maxZ + radius - fz
+		local nearest = math.min(west, east, north, south)
+		local outward = if nearest == west
+			then -move.X
+			elseif nearest == east then move.X
+			elseif nearest == north then -move.Z
+			else move.Z
+		if outward < -1e-4 then
+			return 0
 		end
 	end
-	for i = #result, 1, -1 do
-		if #result[i].covers == 0 then
-			table.remove(result, i)
+	return best
+end
+
+local function refreshBoxes(arena: string, dt: number)
+	sinceBoxes += dt
+	if arena == boxesArena and sinceBoxes < 1 then
+		return
+	end
+	sinceBoxes = 0
+	local arenas = workspace:FindFirstChild("Arenas")
+	local folder = arenas and arenas:FindFirstChild(arena)
+	local obstacles = folder and folder:FindFirstChild("Obstacles")
+	local parts = if obstacles then obstacles:GetDescendants() else {}
+	if arena == boxesArena and #parts == boxesCount then
+		return
+	end
+	boxesArena = arena
+	boxesCount = #parts
+	boxes = {}
+	for _, part in parts do
+		if part:IsA("BasePart") then
+			local box = boxOf(part)
+			-- Niskie rzeczy (auta) mogą podać prawdziwą wysokość, żeby kamera patrzyła nad nimi.
+			local height = part:GetAttribute("CameraHeight")
+			if type(height) == "number" then
+				box.maxY = math.min(box.maxY, box.minY + height)
+			end
+			if math.max(box.maxX - box.minX, box.maxZ - box.minZ) >= THIN then
+				table.insert(boxes, box)
+			end
 		end
 	end
-	return result
 end
 
--- Kamera patrzy zawsze pod tym samym kątem, więc promień od postaci do kamery
--- na wysokości y jest o (y - FOCUS_Y) * SLOPE dalej na południe (+Z).
-local SLOPE = OFFSET.Z / OFFSET.Y
-local function hides(box: Box, x: number, z: number, extra: number): boolean
-	local side, behind = SIDE_MARGIN + extra, BEHIND_MARGIN + extra
-	return x > box.minX - side
-		and x < box.maxX + side
-		and z + (math.max(box.minY, FOCUS_Y) - FOCUS_Y) * SLOPE < box.maxZ
-		and z + (box.maxY - FOCUS_Y) * SLOPE > box.minZ - behind
+-- Podłoga i mur areny jako płaszczyzny.
+local function planes(from: Vector3, move: Vector3, origin: Vector3): number
+	local free = 1
+	local half = Config.ArenaHalfSize - CAMERA_RADIUS
+	if move.Y < 0 then
+		free = math.min(free, (origin.Y + GROUND_CLEARANCE - from.Y) / move.Y)
+	end
+	if math.abs(move.X) > 1e-6 then
+		free = math.min(free, (origin.X + (if move.X > 0 then half else -half) - from.X) / move.X)
+	end
+	if math.abs(move.Z) > 1e-6 then
+		free = math.min(free, (origin.Z + (if move.Z > 0 then half else -half) - from.Z) / move.Z)
+	end
+	return math.max(free, 0)
 end
 
-function CameraRig.isHiding(group: Group, x: number, z: number): boolean
-	local extra = if group.wanted then KEEP_MARGIN else 0
-	if hides(group.area, x, z, extra) then
-		for _, box in group.covers do
-			if hides(box, x, z, extra) then
+-- Postacie ----------------------------------------------------------------
+
+local function rootOf(who: Player?): BasePart?
+	local character = who and who.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function humanoidOf(who: Player): Humanoid?
+	local character = who.Character
+	return if character then character:FindFirstChildOfClass("Humanoid") else nil
+end
+
+local function yawOf(root: BasePart): number
+	local look = root.CFrame.LookVector
+	return math.atan2(-look.X, -look.Z)
+end
+
+local function isAliveIn(other: Player, arena: string): boolean
+	return other:GetAttribute("Phase") == "Playing" and other:GetAttribute("Arena") == arena and rootOf(other) ~= nil
+end
+
+local function chooseFollowed(phase: string, arena: string)
+	if phase ~= "Dead" then
+		-- W wynikach zostajemy przy tym, kogo było widać.
+		if phase == "Playing" or not rootOf(followed) then
+			followed = player
+		end
+		return
+	end
+	local current = followed
+	if current and current ~= player and current.Parent and isAliveIn(current, arena) then
+		return
+	end
+	followed = player
+	local nearest = math.huge
+	local seen = pivot
+	for _, other in Players:GetPlayers() do
+		if other ~= player and isAliveIn(other, arena) then
+			local root = rootOf(other) :: BasePart
+			local away = if seen then (root.CFrame.Position - seen).Magnitude else 0
+			if away < nearest then
+				nearest = away
+				followed = other
+			end
+		end
+	end
+end
+
+local function setFade(character: Model?, amount: number)
+	if fadedCharacter and (fadedCharacter ~= character or amount <= 0) then
+		for _, item in fadedCharacter:GetDescendants() do
+			if item:IsA("BasePart") or item:IsA("Decal") then
+				item.LocalTransparencyModifier = 0
+			end
+		end
+		fadedCharacter = nil
+	end
+	if character and amount > 0 then
+		fadedCharacter = character
+		for _, item in character:GetDescendants() do
+			if item:IsA("BasePart") or item:IsA("Decal") then
+				item.LocalTransparencyModifier = amount
+			end
+		end
+	end
+end
+
+-- Wejście -----------------------------------------------------------------
+
+local function setMouse(mode: string)
+	if mode ~= mouseMode then
+		mouseMode = mode
+		-- Po zablokowaniu kursor przeskakuje na środek; tego ruchu nie liczymy.
+		skipMouse = 2
+	end
+	local behavior = if mode == "locked"
+		then Enum.MouseBehavior.LockCenter
+		elseif mode == "drag" then Enum.MouseBehavior.LockCurrentPosition
+		else Enum.MouseBehavior.Default
+	if UserInputService.MouseBehavior ~= behavior then
+		UserInputService.MouseBehavior = behavior
+	end
+	local icon = mode ~= "locked"
+	if UserInputService.MouseIconEnabled ~= icon then
+		UserInputService.MouseIconEnabled = icon
+	end
+end
+
+local function dropTouch()
+	lookTouch = nil
+	touchDelta = Vector2.zero
+end
+
+local function isOnThumbstick(position: Vector2): boolean
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	local touchGui = gui and gui:FindFirstChild("TouchGui")
+	local frame = touchGui and touchGui:FindFirstChild("TouchControlFrame")
+	if not frame or (touchGui :: ScreenGui).Enabled == false then
+		return false
+	end
+	for _, name in { "DynamicThumbstickFrame", "ThumbstickFrame" } do
+		local area = frame:FindFirstChild(name)
+		if area and area:IsA("GuiObject") and area.Visible then
+			local low, size = area.AbsolutePosition, area.AbsoluteSize
+			if
+				position.X >= low.X
+				and position.Y >= low.Y
+				and position.X <= low.X + size.X
+				and position.Y <= low.Y + size.Y
+			then
 				return true
 			end
 		end
@@ -267,175 +300,459 @@ function CameraRig.isHiding(group: Group, x: number, z: number): boolean
 	return false
 end
 
-local function findBlockers(position: Vector3?)
-	for _, group in groups do
-		group.wanted = position ~= nil and CameraRig.isHiding(group, position.X, position.Z)
+local function curve(value: number): number
+	local size = math.abs(value)
+	if size <= PAD_DEAD_ZONE then
+		return 0
 	end
+	local t = math.min((size - PAD_DEAD_ZONE) / (1 - PAD_DEAD_ZONE), 1)
+	-- Mały ruch celuje dokładnie, pełny szybko obraca.
+	return math.sign(value) * (0.35 * t + 0.65 * t * t * t)
 end
 
-local function applyFade(group: Group)
-	for _, part in group.parts do
-		part.LocalTransparencyModifier = group.amount * FADE_AMOUNT
-	end
-	for _, gui in group.guis do
-		gui.Enabled = group.amount < 0.5
-	end
-end
-
-local function stepFades(dt: number)
-	for _, group in groups do
-		local goal = if group.wanted then 1 else 0
-		if group.amount ~= goal then
-			local change = math.clamp(goal - group.amount, -dt * FADE_RATE, dt * FADE_RATE)
-			group.amount = math.clamp(group.amount + change, 0, 1)
-			applyFade(group)
-		end
-	end
-end
-
-local function clearFades()
-	for _, group in groups do
-		group.wanted = false
-		if group.amount > 0 then
-			group.amount = 0
-			applyFade(group)
-		end
-	end
-end
-
-local function takeCamera(camera: Camera)
-	-- PlayerModule reaguje na CameraType: przy Scriptable wyłącza swoją kamerę.
-	camera.CameraType = Enum.CameraType.Scriptable
-	-- Wyłączona kamera mogła zostawić zablokowaną mysz i przezroczystą postać.
-	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	local character = player.Character
-	if character then
-		for _, instance in character:GetDescendants() do
-			if instance:IsA("BasePart") or instance:IsA("Decal") then
-				instance.LocalTransparencyModifier = 0
+local function connectInput()
+	pcall(function()
+		gameSettings = (UserSettings() :: any):GetService("UserGameSettings")
+	end)
+	UserInputService.WindowFocusReleased:Connect(function()
+		focused = false
+		altHeld = false
+		stick = Vector2.zero
+		dropTouch()
+	end)
+	UserInputService.WindowFocused:Connect(function()
+		focused = true
+		altHeld = false
+		skipMouse = 2
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.Touch then
+			local position = Vector2.new(input.Position.X, input.Position.Y)
+			if active and not processed and not lookTouch and not isOnThumbstick(position) then
+				lookTouch = input
+				lastTouch = position
 			end
+		elseif kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.MouseButton2 then
+			focused = true
+		elseif input.KeyCode == Enum.KeyCode.LeftAlt then
+			altHeld = true
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input == lookTouch then
+			local position = Vector2.new(input.Position.X, input.Position.Y)
+			touchDelta += position - lastTouch
+			lastTouch = position
+		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+			stick = Vector2.new(input.Position.X, input.Position.Y)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if input == lookTouch then
+			lookTouch = nil
+		elseif input.KeyCode == Enum.KeyCode.LeftAlt then
+			altHeld = false
+		elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+			stick = Vector2.zero
+		end
+	end)
+	UserInputService.GamepadDisconnected:Connect(function()
+		stick = Vector2.zero
+	end)
+end
+
+local function look(dt: number, phase: string, viewport: Vector2)
+	local held = player:GetAttribute("UiOpen") == true or GuiService.MenuIsOpen
+	if held or not focused then
+		setMouse("free")
+		dropTouch()
+		return
+	end
+	if not UserInputService.MouseEnabled then
+		setMouse("free")
+	elseif phase == "Playing" then
+		setMouse(if altHeld then "free" else "locked")
+	else
+		-- Po śmierci i w wynikach kursor jest wolny, prawy przycisk obraca widok.
+		local dragging = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+		setMouse(if dragging then "drag" else "free")
+	end
+
+	local turn = Vector2.zero
+	if mouseMode ~= "free" then
+		local delta = UserInputService:GetMouseDelta()
+		if skipMouse > 0 then
+			skipMouse -= 1
+		else
+			turn += delta * MOUSE_SPEED
 		end
 	end
+	local short = math.max(math.min(viewport.X, viewport.Y), 1)
+	turn += touchDelta * (TOUCH_SPEED / short)
+	touchDelta = Vector2.zero
+
+	local invert = 1
+	local padSpeed = 1
+	if gameSettings then
+		pcall(function()
+			invert = gameSettings:GetCameraYInvertValue()
+			padSpeed = math.clamp(gameSettings.GamepadCameraSensitivity, 0.5, 3)
+		end)
+	end
+	local pad = Vector2.new(curve(stick.X), -curve(stick.Y)) * padSpeed * dt
+	yaw = (yaw - turn.X - pad.X * PAD_SPEED.X) % (2 * math.pi)
+	pitch = math.clamp(
+		pitch - (turn.Y * PITCH_RATIO + pad.Y * PAD_SPEED.Y) * invert,
+		MIN_PITCH,
+		MAX_PITCH
+	)
 end
+
+-- Efekty ------------------------------------------------------------------
+
+local function shakeAllowed(): boolean
+	if GuiService.ReducedMotionEnabled then
+		return false
+	end
+	local module = script.Parent and script.Parent:FindFirstChild("Data")
+	if not module then
+		return true
+	end
+	local ok, profile = pcall(function()
+		return (require :: any)(module).profile()
+	end)
+	local settings = if ok and type(profile) == "table" then profile.settings else nil
+	return not (type(settings) == "table" and (settings.shake == false or settings.shake == 0))
+end
+
+local function shakeNow(): number
+	return if shakeLeft > 0 then shakeAmount * (shakeLeft / shakeSeconds) ^ 2 else 0
+end
+
+-- amount: 0.2 lekko, 0.5 mocno, 1 uderzenie bossa. Słabszy wstrząs nie przerywa mocniejszego.
+function CameraRig.shake(amount: number, seconds: number)
+	if not active or amount <= 0 or seconds <= 0 or amount < shakeNow() or not shakeAllowed() then
+		return
+	end
+	shakeAmount = math.min(amount, 1.5)
+	shakeSeconds = seconds
+	shakeLeft = seconds
+end
+
+local function shakeOffset(dt: number): CFrame?
+	local size = shakeNow()
+	shakeLeft = math.max(0, shakeLeft - dt)
+	if size <= 0.001 then
+		return nil
+	end
+	local t = os.clock() * 17
+	return CFrame.new(math.noise(t, 1) * size * 1.1, math.noise(t, 2) * size * 1.1, 0)
+		-- Bez odchylenia w poziomie, bo zmieniałoby kierunek chodzenia.
+		* CFrame.Angles(math.noise(t, 3) * size * 0.07, 0, math.noise(t, 4) * size * 0.09)
+end
+
+local function kick(dt: number): number
+	if kickAge > KICK_IN + KICK_OUT then
+		return 0
+	end
+	kickAge += dt
+	if kickAge < KICK_IN then
+		return KICK_FOV * kickAge / KICK_IN
+	end
+	return KICK_FOV * math.max(0, 1 - (kickAge - KICK_IN) / KICK_OUT) ^ 2
+end
+
+-- Jak bardzo (0..1) wróg w tym miejscu świata zasłania gracza. EnemyRenderer może go wtedy przygasić.
+function CameraRig.cover(x: number, z: number, radius: number, height: number): number
+	local camera = workspace.CurrentCamera
+	local at = pivot
+	if not active or not camera or not at or player:GetAttribute("Cinematic") == true then
+		return 0
+	end
+	local eye = camera.CFrame.Position
+	local dx, dz = at.X - eye.X, at.Z - eye.Z
+	local length = math.sqrt(dx * dx + dz * dz)
+	if length < 0.5 then
+		return 0
+	end
+	local along = ((x - eye.X) * dx + (z - eye.Z) * dz) / length
+	if along < -radius or along > length - 0.5 then
+		return 0
+	end
+	local t = math.clamp(along / length, 0, 1)
+	if height < eye.Y + (at.Y - eye.Y) * t - 1.5 then
+		return 0
+	end
+	local side = math.abs((x - eye.X) * dz - (z - eye.Z) * dx) / length
+	return math.clamp(radius + 1.2 - side, 0, 1)
+end
+
+-- Kamera ------------------------------------------------------------------
+
+local function startBlend(camera: Camera, seconds: number)
+	blendFrom = camera.CFrame
+	blendFov = camera.FieldOfView
+	blendLeft = seconds
+end
+
+-- Zwykła kamera Robloxa przejmuje ten kierunek patrzenia: lekko z góry, zza pleców.
+local function lookFromBehind(camera: Camera, root: BasePart)
+	local position = root.CFrame.Position + Vector3.new(0, 1.5, 0)
+	camera.CFrame = CFrame.lookAt(position + CFrame.Angles(0, yawOf(root), 0) * Vector3.new(0, 5, 14), position)
+end
+
+local lobbyRoot: BasePart? = nil
 
 local function useLobbyCamera(camera: Camera)
+	local root = rootOf(player)
+	if root and root ~= lobbyRoot then
+		lobbyRoot = root
+		lookFromBehind(camera, root)
+	end
 	if camera.CameraType ~= Enum.CameraType.Custom then
 		camera.CameraType = Enum.CameraType.Custom
 	end
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and camera.CameraSubject ~= humanoid then
-		camera.CameraSubject = humanoid
+	local humanoid = humanoidOf(player)
+	if humanoid then
+		if camera.CameraSubject ~= humanoid then
+			camera.CameraSubject = humanoid
+		end
+		if not humanoid.AutoRotate then
+			humanoid.AutoRotate = true
+		end
 	end
 end
 
-local function leaveRound(camera: Camera)
-	local last = focus
+local function leaveRun(camera: Camera)
 	active = false
-	focus = nil
+	pivot = nil
 	followed = nil
-	shake = 0
-	clearFades()
-	-- Zwykła kamera przejmuje kierunek patrzenia, więc nie zostawiamy widoku z góry.
-	local root = rootOf(player)
-	local position = if root then root.Position else last
-	if position then
-		camera.CFrame = CFrame.lookAt(position + Vector3.new(0, 6, 14), position)
-	end
+	lastRoot = nil
+	blendFrom = nil
+	shakeLeft = 0
+	kickAge = math.huge
+	dropTouch()
+	setMouse("free")
+	setFade(nil, 0)
+	camera.FieldOfView = FOV
+	lobbyRoot = nil
 	useLobbyCamera(camera)
+end
+
+local function follow(camera: Camera, dt: number): boolean
+	local root = rootOf(followed)
+	if not root then
+		lastRoot = nil
+		return false -- postać dopiero się pojawi
+	end
+	local position = root.CFrame.Position
+	local goal = Vector3.new(position.X, position.Y + PIVOT_UP, position.Z)
+	local old = pivot
+	if root ~= lastRoot or not old or (goal - old).Magnitude > SNAP_DISTANCE then
+		local far = not old or (goal - old).Magnitude > SNAP_DISTANCE
+		if far then
+			-- Nowe miejsce: patrzymy tam, gdzie stoi zwrócona postać.
+			yaw = yawOf(root)
+			pitch = START_PITCH
+			distance = DISTANCE
+			shoulder = 1
+			pushDelay = 0
+			blendFrom = nil
+		else
+			startBlend(camera, BLEND_SECONDS)
+		end
+		lastRoot = root
+		pivot = goal
+		return true
+	end
+	-- W poziomie bez wygładzania: każde opóźnienie widać jako drganie postaci.
+	local y = old.Y + (goal.Y - old.Y) * (1 - math.exp(-FOLLOW_Y * dt))
+	pivot = Vector3.new(goal.X, math.clamp(y, goal.Y - 2.5, goal.Y + 2.5), goal.Z)
+	return true
+end
+
+local function place(dt: number, arena: string, viewport: Vector2): CFrame
+	local at = pivot :: Vector3
+	local origin = Config.Arenas[arena].origin :: Vector3
+	local aspect = viewport.X / math.max(viewport.Y, 1)
+	local zoom = math.clamp(FULL_ASPECT / math.max(aspect, 0.01), 1, MAX_ZOOM_OUT)
+	local full = DISTANCE * zoom
+	local rotation = CFrame.fromOrientation(pitch, yaw, 0)
+
+	local side = rotation * Vector3.new(SHOULDER / zoom, SHOULDER_UP, 0)
+	local sideFree = CameraRig.sweep(boxes, at, side, CAMERA_RADIUS) * 0.97
+	shoulder = math.min(shoulder + (sideFree - shoulder) * (1 - math.exp(-PUSH_OUT * dt)), sideFree)
+	local start = at + side * shoulder
+
+	local back = rotation * Vector3.new(0, 0, full)
+	local hard = CameraRig.sweep(boxes, start, back, CAMERA_RADIUS) * full
+	local want = hard
+	for _, angle in WHISKERS do
+		local whisker = CFrame.fromOrientation(pitch, yaw + angle, 0) * Vector3.new(0, 0, full)
+		local free = CameraRig.sweep(boxes, start, whisker, CAMERA_RADIUS) * full
+		want = math.min(want, free + (full - free) * math.abs(angle) / WHISKER_FADE)
+	end
+	if want < distance then
+		distance += (want - distance) * (1 - math.exp(-PULL_IN * dt))
+		pushDelay = PUSH_OUT_DELAY
+	elseif pushDelay > 0 then
+		pushDelay -= dt
+	else
+		distance += (want - distance) * (1 - math.exp(-PUSH_OUT * dt))
+	end
+	distance = math.min(distance, hard)
+	-- Podłoga i mur zmieniają się płynnie razem z kątem, więc działają od razu.
+	local shown = math.min(distance, planes(start, back, origin) * full)
+	return CFrame.new(start) * rotation * CFrame.new(0, 0, shown)
 end
 
 local function update(dt: number)
 	local camera = workspace.CurrentCamera
-	if not camera or not state then
+	if not camera then
 		return
 	end
-	sinceCheck += dt
-	local check = sinceCheck >= CHECK_SECONDS
-	if check then
-		sinceCheck = 0
+	local phase = player:GetAttribute("Phase")
+	local arena = player:GetAttribute("Arena")
+
+	if player:GetAttribute("Cinematic") == true and cinematicFor < CINEMATIC_LIMIT then
+		cinematicFor += dt
+		if active then
+			setMouse("free")
+			dropTouch()
+			setFade(nil, 0)
+			shakeLeft = 0
+			startBlend(camera, BLEND_SECONDS)
+		end
+		return
+	elseif player:GetAttribute("Cinematic") ~= true then
+		cinematicFor = 0
 	end
 
-	local phase = state:GetAttribute("Phase")
-	if phase ~= "Playing" and phase ~= "Won" and phase ~= "Lost" then
+	local running = type(arena) == "string"
+		and Config.Arenas[arena] ~= nil
+		and (phase == "Playing" or phase == "Dead" or phase == "Results")
+	if not running then
+		sinceLobbyCheck += dt
 		if active then
-			leaveRound(camera)
-		elseif check then
+			leaveRun(camera)
+		elseif sinceLobbyCheck >= 0.2 then
+			sinceLobbyCheck = 0
 			useLobbyCamera(camera)
 		end
 		return
 	end
+	local arenaId = arena :: string
+	local phaseName = phase :: string
 
 	active = true
+	-- PlayerModule przy Scriptable wyłącza swoją kamerę; nowa postać przywraca Custom.
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
-		takeCamera(camera)
+		camera.CameraType = Enum.CameraType.Scriptable
 	end
-
-	chooseFollowed(phase)
-	local root = rootOf(followed)
-	local target = if root then Vector3.new(root.Position.X, FOCUS_Y, root.Position.Z) else nil
-	local position = focus
-	if target then
-		if position and (target - position).Magnitude < SNAP_DISTANCE then
-			position = position:Lerp(target, 1 - math.exp(-FOLLOW_RATE * dt))
-		else
-			position = target
-		end
-		focus = position
+	refreshBoxes(arenaId, dt)
+	chooseFollowed(phaseName, arenaId)
+	local viewport = camera.ViewportSize
+	if follow(camera, dt) then
+		look(dt, phaseName, viewport)
+	else
+		setMouse("free")
 	end
-
-	if check then
-		findBlockers(target)
-	end
-	stepFades(dt)
-
-	if not position then
+	if not pivot then
 		return
 	end
-	local viewport = camera.ViewportSize
-	local aspect = viewport.X / math.max(viewport.Y, 1)
-	local zoom = math.clamp(FULL_ASPECT / math.max(aspect, 0.01), 1, MAX_ZOOM_OUT)
-	local cframe = CFrame.lookAt(position + OFFSET * zoom, position)
-	if shake > 0 then
-		-- Tylko przesunięcie: obrót zmieniałby kierunek chodzenia.
-		local size = SHAKE_STUDS * zoom * shake * shake
-		local now = os.clock()
-		cframe *= CFrame.new(math.sin(now * 71) * size, math.sin(now * 89) * size, 0)
-		shake = math.max(0, shake - dt / SHAKE_SECONDS)
+	if phaseName == "Results" and mouseMode ~= "drag" then
+		yaw += dt * 0.12
+	end
+
+	local cframe = place(dt, arenaId, viewport)
+	local fov = FOV + kick(dt)
+	local from = blendFrom
+	if from then
+		blendLeft -= dt
+		if blendLeft <= 0 then
+			blendFrom = nil
+		else
+			local t = 1 - blendLeft / BLEND_SECONDS
+			t = t * t * (3 - 2 * t)
+			cframe = from:Lerp(cframe, t)
+			fov = blendFov + (fov - blendFov) * t
+		end
+	end
+
+	local target = followed
+	local character = if target then target.Character else nil
+	local near = (cframe.Position - pivot).Magnitude
+	setFade(character, math.clamp((FADE_FAR - near) / (FADE_FAR - FADE_NEAR), 0, 1))
+
+	local offset = shakeOffset(dt)
+	if offset then
+		cframe *= offset
 	end
 	camera.CFrame = cframe
-	camera.Focus = CFrame.new(position)
+	camera.Focus = CFrame.new(pivot)
+	if camera.FieldOfView ~= fov then
+		camera.FieldOfView = fov
+	end
+end
+
+-- Tuż przed fizyką, nie w klatce obrazu: wtedy obrót nie szarpie postacią.
+local function face(dt: number)
+	if not active or player:GetAttribute("Phase") ~= "Playing" then
+		return
+	end
+	local humanoid = humanoidOf(player)
+	local root = rootOf(player)
+	if not humanoid or not root or humanoid.Health <= 0 then
+		return
+	end
+	if humanoid.AutoRotate then
+		humanoid.AutoRotate = false
+	end
+	if followed ~= player or root ~= lastRoot or root.Anchored or humanoid.Sit or humanoid.PlatformStand then
+		return
+	end
+	local current = yawOf(root)
+	local difference = (yaw - current + math.pi) % (2 * math.pi) - math.pi
+	if math.abs(difference) < 0.002 then
+		return
+	end
+	local turned = current + difference * (1 - math.exp(-TURN_RATE * dt))
+	root.CFrame = CFrame.new(root.CFrame.Position) * CFrame.Angles(0, turned, 0)
 end
 
 function CameraRig.start()
-	if state then
+	if started then
 		return
 	end
-	state = ReplicatedStorage:WaitForChild("State")
-	-- Widok z oczu w lobby zostawiłby postać obracaną przez kamerę także w rundzie.
+	started = true
+	-- Widok z oczu w lobby zostawiłby przezroczystą postać i zablokowaną mysz.
 	player.CameraMinZoomDistance = 6
+	player.CameraMaxZoomDistance = 45
+	connectInput()
 
 	local lastHp = player:GetAttribute("Hp")
 	player:GetAttributeChangedSignal("Hp"):Connect(function()
 		local hp = player:GetAttribute("Hp")
-		if active and type(hp) == "number" and type(lastHp) == "number" and hp < lastHp then
-			if not GuiService.ReducedMotionEnabled then
-				shake = math.max(shake, math.clamp((lastHp - hp) / 20, 0.4, 1))
-			end
+		if type(hp) == "number" and type(lastHp) == "number" and hp < lastHp then
+			local full = player:GetAttribute("MaxHp")
+			local part = (lastHp - hp) / math.max(if type(full) == "number" then full else 100, 1)
+			CameraRig.shake(math.clamp(0.12 + part, 0.16, 0.45), 0.28)
 		end
 		lastHp = hp
 	end)
-
-	task.spawn(function()
-		-- Bez pełnego wczytania grupy powstałyby z kawałka miasta.
-		if not game:IsLoaded() then
-			game.Loaded:Wait()
+	local lastLevel = player:GetAttribute("Level")
+	player:GetAttributeChangedSignal("Level"):Connect(function()
+		local level = player:GetAttribute("Level")
+		if active and type(level) == "number" and type(lastLevel) == "number" and level > lastLevel then
+			if not GuiService.ReducedMotionEnabled then
+				kickAge = 0
+			end
 		end
-		groups = CameraRig.buildGroups(workspace:WaitForChild("Map"), function()
-			task.wait()
-		end)
+		lastLevel = level
 	end)
 
+	RunService.PreSimulation:Connect(face)
 	-- Zaraz po kamerze z PlayerModule, żeby nasze ustawienie było ostatnie.
 	RunService:BindToRenderStep("SwarmCameraRig", Enum.RenderPriority.Camera.Value + 1, update)
 end

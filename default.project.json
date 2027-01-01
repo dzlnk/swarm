@@ -151,6 +151,35 @@
           }
         }
       }
+    },
+    "MaterialService": {
+      "Studs": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://80441983757671",
+          "NormalMap": "rbxassetid://126887309995867",
+          "StudsPerTile": 4
+        }
+      },
+      "Planks": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://87602945933821",
+          "NormalMap": "rbxassetid://121037023293180",
+          "StudsPerTile": 8
+        }
+      },
+      "Tiles": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "ColorMap": "rbxassetid://86897527420740",
+          "NormalMap": "rbxassetid://133983702625514",
+          "StudsPerTile": 8
+        }
+      }
     }
   }
 }

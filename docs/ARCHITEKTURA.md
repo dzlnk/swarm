@@ -1,48 +1,23 @@
 # Jak zbudowana jest gra
 
-Serwer liczy całą grę w `src/shared/Sim.luau` (20 kroków na sekundę, bez obiektów Robloxa).
-Klient tylko rysuje i wysyła wybór ulepszenia. Teksty w grze są po polsku.
+Dokładny opis atrybutów, zdarzeń i formatów jest w [KONTRAKT.md](KONTRAKT.md). Teksty w grze są po angielsku.
 
-## Jednostki i miejsca
+## Serwer (`src/server`)
 
-- 1 jednostka = 1 stud. Podłoże jest płaskie, jego wierzch ma Y = 0. Sim używa tylko X i Z.
-- Miasto: 300 × 300 studów wokół (0, 0, 0). Lobby: środek w (0, 0, 600).
-- `Workspace.Map` i `Workspace.Lobby` pochodzą z `assets/*.rbxmx`. Gdy ich brak, `World.luau` buduje zastępcze.
-- `Map.Obstacles`: niewidoczne prostopadłościenne Part-y (obrót co 90°), które zombie omijają.
-- `Map.Spawns`, `Lobby.Spawns`: Part-y, przy których stają gracze.
+- `Rounds`: osobna runda dla każdej areny, w której ktoś gra. Portale, śmierć, wyniki i wyjście.
+- `Profiles`: zapis postępu w DataStore z blokadą sesji. Bez dostępu do DataStore w Studio postęp trwa do końca testu.
+- `Economy`: zakupy, łup, skrzynka dnia i produkty za Robuxy. Każdy zakup sprawdza serwer.
+- `Leaderboards`: tablice w lobby. `World`: areny, lobby, miejsca startu. Gdy brakuje pliku mapy, `WorldFallback` buduje zastępczą.
 
-## Stan widoczny dla klienta
+## Obliczenia (`src/shared`)
 
-Atrybuty `ReplicatedStorage.State`:
+`Sim.luau` liczy walkę 20 razy na sekundę bez obiektów Robloxa, dlatego testy działają poza Studio.
+Używa tylko X i Z względem środka areny. `Navigation` prowadzi zombie wokół `Obstacles`, a `Snapshot` pakuje ich pozycje do 1000 bajtów.
 
-| Atrybut | Znaczenie |
-|---|---|
-| `Phase` | `"Lobby"`, `"Playing"`, `"Won"`, `"Lost"` |
-| `Countdown` | sekundy do startu rundy (Lobby) lub powrotu do lobby (Won/Lost) |
-| `Time` | pełne sekundy rundy |
-| `Paused` | gra czeka na wybór ulepszenia |
+## Klient (`src/client`)
 
-Atrybuty każdego `Player`: `Alive`, `Hp`, `MaxHp`, `Level`, `Xp`, `XpNeed`, `Kills`,
-`RespawnIn` (sekundy, 0 gdy żyje), `Speed` oraz `Lv_<id>` dla każdego ulepszenia (brak = 0).
-Poza rundą `Alive` to `false`, a `Lv_*` są usunięte.
-
-## Zdarzenia (`ReplicatedStorage.Remotes`)
-
-| Nazwa | Kierunek | Treść |
-|---|---|---|
-| `Enemies` (zawodne) | serwer → klient | bufor z `Snapshot.write`, każdy krok; pełna lista żywych wrogów |
-| `Fx` | serwer → klient | `{ shots = {{id,x,z,dx,dz}}, ended = {id}, kills = {{x,z,scale}}, taken = {{x,z,xp,heal,userId}}, boss = bool }` |
-| `Offer` | serwer → klient | `(serial: number, ids: {string})`; pusta lista zamyka okno wyboru |
-| `Choose` | klient → serwer | `(serial: number, index: number)` |
-
-Kryształy XP to Part-y w `Workspace.Gems`, tworzone przez serwer.
-
-## Moduły klienta
-
-`src/client/Main.client.luau` wywołuje `start()` każdego modułu: `EnemyRenderer`, `WeaponFx`,
-`CameraRig`, `Hud`, `UpgradeCards`.
-
-Własny model wroga: włóż `Model` o nazwie `Walker`, `Runner`, `Tank` lub `Boss` z ustawionym
-`PrimaryPart` do `ReplicatedStorage.EnemyModels`. Przód modelu to przód `PrimaryPart`. Skrypty i stawy są usuwane,
-a ręce postaci R6 i R15 podnoszą się do przodu. Rozmiar ustaw w samym modelu. Gdy modelu brak, gra
-rysuje zombie z klocków. Modele w `EnemyModels` są tylko w projekcie Roblox, a nie w tym repozytorium.
+- `CameraRig`: kamera zza ramienia. `ArenaView`: wczytuje wygląd jednej areny naraz.
+- `EnemyRenderer`: rysuje wrogów przez `EnemyRig`, jeśli ich modele są w `EnemyCatalog`, a w innym razie przez klockowe `BlockRig`.
+- `BossShow`, `BossIntro`, `BossAura`: wejścia bossów, ostrzeżenia na ziemi i aura.
+- `GearView`, `WeaponFx`: miecze, zbroje i efekty walki. `Data`, `Audio`: profil gracza i dźwięk.
+- `gui/`: wszystkie okna, badania do nich w [GUI-RESEARCH.md](GUI-RESEARCH.md).

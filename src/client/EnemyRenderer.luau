@@ -1,6 +1,8 @@
 --!strict
--- Rysuje wrogów z paczek `Remotes.Enemies`. Pozycje pokazujemy ok. 100 ms
--- wstecz, żeby ruch był płynny mimo zgubionych i spóźnionych paczek.
+-- Rysuje wrogów z paczek `Remotes.Enemies`. Pozycje pokazujemy ok. 100 ms wstecz,
+-- żeby ruch był płynny mimo zgubionych i spóźnionych paczek. Ciosy, trafienia
+-- i śmierć przychodzą w `Remotes.Fx`. Model daje EnemyRig albo, zastępczo, BlockRig;
+-- resztę widowiska (bossowie, zapowiedzi, liczby) rysuje BossShow.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -9,48 +11,73 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Snapshot = require(Shared:WaitForChild("Snapshot"))
+local BlockRig = require(script.Parent:WaitForChild("BlockRig"))
+local BossShow = require(script.Parent:WaitForChild("BossShow"))
 
 local DELAY = 0.1
 local CLOCK_SNAP = 0.25
-local RESTART_GAP = 40 -- paczka starsza o tyle numerów to nowa runda, nie spóźnienie
+local RESTART_GAP = 40 -- paczka starsza o tyle numerów to nowy serwer, nie spóźnienie
 local MAX_QUEUE = 20
-local FLASH_SECONDS = 0.1
-local MAX_HIGHLIGHTS = 8
 local TURN_SPEED = 10
-local WHITE = Color3.new(1, 1, 1)
--- Nieużywane modele czekają wysoko nad mapą: to tańsze niż zmiana Parent.
-local PARKED = CFrame.new(0, 10000, 0)
+local FLASH_SECONDS = 0.1
+local BOSS_FLASH_GAP = 0.28 -- boss dostaje bez przerwy, a nie może migać jak stroboskop
+local HIT_GAP = 0.3
+local TELEPORT = 22 -- dłuższy skok to przeniesienie wroga, nie bieg
+local DEATH_SECONDS = 1.05
+local BOSS_DEATH_SECONDS = 2
+local MAX_DYING = 36
+local FORGET_SECONDS = 2 -- tyle spóźniona paczka nie wskrzesi zabitego
+local RIG_RETRY_SECONDS = 2
+local MAX_FADE = 0.94
+local MAX_BOSS_FADE = 0.55 -- bossa zawsze musi być widać
+local PARKED = CFrame.new(0, 10000, 0) -- nieużywane modele: tańsze niż zmiana Parent
 
-type Template = {
-	model: Model,
-	offset: CFrame, -- od punktu na ziemi do środka głównej części
-	custom: boolean,
+-- Jak długo klip zajmuje wroga, zanim wróci chód albo postój (sekundy po ciosie).
+local AFTER: { [string]: number } = {
+	attack = 0.3, hit = 0.17, spawn = 0.35, roar = 1.2, slam = 0.55, charge = 0.6, rain = 0.55, summon = 0.45, intro = 1.6,
 }
+local LEAD: { [string]: number } = {
+	attack = 0.25, hit = 0.05, spawn = 0.45, roar = 0.4, slam = 1.2, charge = 1.05, rain = 0.8, summon = 1.1, intro = 1.1,
+}
+
 type Body = {
-	model: Model,
-	root: BasePart,
-	offset: CFrame,
-	custom: boolean,
-	flashParts: { BasePart },
-	flashColors: { Color3 },
-	highlight: Highlight?,
+	rig: any, -- interfejs EnemyRig z kontraktu
+	block: boolean,
+	fade: number,
+	faded: { BasePart },
 }
 type Visual = {
-	kind: number,
+	id: number,
+	kind: string,
+	def: Config.EnemyType,
 	body: Body,
 	health: number,
 	fromX: number,
 	fromZ: number,
 	toX: number,
 	toZ: number,
+	x: number, -- pokazywane teraz
+	z: number,
 	yaw: number,
 	goalYaw: number,
+	lookUntil: number,
 	moving: boolean,
-	walk: number, -- 0 = stoi, 1 = idzie
-	phase: number,
+	speed: number,
+	base: string,
+	clip: string?,
+	clipUntil: number,
 	flashUntil: number, -- 0 = nie błyska
+	lastFlash: number,
+	lastHit: number,
+	fuseFrom: number, -- 0 = nie zaraz wybuchnie
+	fuseUntil: number,
+	wait: number, -- czas od ostatnio policzonej pozy
 }
+type Dying = { visual: Visual, untilTime: number, pushX: number, pushZ: number }
 type Queued = { time: number, entries: { Snapshot.Entry } }
+
+local player = Players.LocalPlayer
+local started = false
 
 local kindNames: { [number]: string } = {}
 for name, def in Config.Enemies do
@@ -58,281 +85,209 @@ for name, def in Config.Enemies do
 end
 
 local folder: Folder
-local state: Instance
-local templates: { [number]: Template } = {}
-local pools: { [number]: { Body } } = {}
+local arena: Config.Arena? = nil
+local origin = Vector3.zero
+local allowed: { [string]: boolean } = {}
+
+local pools: { [string]: { Body } } = {}
 local visuals: { [number]: Visual } = {}
-local freeHighlights: { Highlight } = {}
-local highlightCount = 0
+local dying: { Dying } = {}
+local forgotten: { [number]: number } = {}
+local hidden: { [number]: boolean } = {}
 
 local lastSequence = -1
 local queue: { Queued } = {}
 local fromTime, toTime, latestTime, playTime = 0, 0, 0, 0
 local clockOffset = 0
+local clock = 0 -- czas gry: stoi, gdy serwer czeka na wybór ulepszenia
+local frame = 0
 
 local moveParts: { BasePart } = {}
 local moveCFrames: { CFrame } = {}
 
 -- Modele ------------------------------------------------------------------
 
-local function preparePart(part: BasePart, root: BasePart)
-	part.Anchored = part == root
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Massless = part ~= root
-	if part ~= root then
-		local weld = Instance.new("Weld")
-		weld.Part0 = root
-		weld.Part1 = part
-		weld.C0 = root.CFrame:ToObjectSpace(part.CFrame)
-		weld.Parent = part
-	end
-end
+local enemyRig: any = nil
+local catalog: any = nil
+local broken: { [string]: boolean } = {}
+local retryAt: { [string]: number } = {}
 
-local function buildDefault(name: string): Template
-	local def = Config.Enemies[name]
-	local scale = def.scale
-	local skin = Color3.fromRGB(def.color[1], def.color[2], def.color[3])
-	local model = Instance.new("Model")
-	model.Name = name
-
-	local function add(partName: string, size: Vector3, position: Vector3, color: Color3): Part
-		local part = Instance.new("Part")
-		part.Name = partName
-		part.Size = size * scale
-		part.CFrame = CFrame.new(position * scale)
-		part.Color = color
-		part.Material = Enum.Material.SmoothPlastic
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.Parent = model
-		return part
-	end
-
-	local torso = add("Torso", Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), skin:Lerp(Color3.new(), 0.45))
-	add("Head", Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 4.6, -0.1), skin)
-	add("LeftArm", Vector3.new(0.7, 0.7, 2.2), Vector3.new(-1.35, 3.5, -0.9), skin)
-	add("RightArm", Vector3.new(0.7, 0.7, 2.2), Vector3.new(1.35, 3.5, -0.9), skin)
-	add("Legs", Vector3.new(1.8, 2, 0.9), Vector3.new(0, 1, 0), Color3.fromRGB(50, 52, 62))
-	for _, part in model:GetChildren() do
-		preparePart(part :: BasePart, torso)
-	end
-	model.PrimaryPart = torso
-	return { model = model, offset = CFrame.new(0, 3 * scale, 0), custom = false }
-end
-
--- Ręce wyciągnięte do przodu, jak u zombie. Działa dla postaci R6 i R15.
-local function raiseArms(model: Model, root: BasePart)
-	for _, names in {
-		{ "Left Arm", "LeftUpperArm", "LeftLowerArm", "LeftHand" },
-		{ "Right Arm", "RightUpperArm", "RightLowerArm", "RightHand" },
-	} do
-		local shoulder: CFrame? = nil
-		for _, name in names do
-			local part = model:FindFirstChild(name)
-			if part and part:IsA("BasePart") then
-				local pivot = shoulder
-					or CFrame.new(part.CFrame * Vector3.new(0, part.Size.Y * 0.4, 0)) * root.CFrame.Rotation
-				shoulder = pivot
-				part.CFrame = pivot * CFrame.Angles(math.rad(80), 0, 0) * pivot:ToObjectSpace(part.CFrame)
-			end
-		end
-	end
-end
-
--- Zwykłe ubrania (Shirt, Pants) widać tylko na modelu z Humanoidem, więc wtedy go
--- zostawiamy, ale bez chodzenia, fizyki i paska zdrowia.
-local function quietHumanoid(humanoid: Humanoid)
-	humanoid.EvaluateStateMachine = false
-	humanoid.RequiresNeck = false
-	humanoid.BreakJointsOnDeath = false
-	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	humanoid:ClearAllChildren()
-end
-
-local function prepareCustom(source: Model): Template?
-	local model = source:Clone()
-	local root = model.PrimaryPart
-	if not root then
-		warn(`[EnemyRenderer] Model {source.Name} nie ma PrimaryPart, używam zwykłego zombie`)
-		model:Destroy()
-		return nil
-	end
-	local dressed = model:FindFirstChildWhichIsA("Clothing", true) ~= nil
-		or model:FindFirstChildWhichIsA("ShirtGraphic", true) ~= nil
-	raiseArms(model, root)
-	local parts: { BasePart } = {}
-	for _, item in model:GetDescendants() do
-		if item:IsA("BasePart") then
-			table.insert(parts, item)
-		elseif item:IsA("Humanoid") and dressed then
-			quietHumanoid(item)
-		elseif
-			item:IsA("LuaSourceContainer")
-			or item:IsA("Humanoid")
-			or item:IsA("JointInstance")
-			or item:IsA("WeldConstraint")
-			or item:IsA("Constraint")
-		then
-			item:Destroy()
-		end
-	end
-	-- Najniższy punkt liczymy w układzie PrimaryPart, bo to ona stoi pionowo.
-	local lowest = math.huge
-	for _, part in parts do
-		local relative = root.CFrame:ToObjectSpace(part.CFrame)
-		local size = part.Size
-		local half = (
-			math.abs(relative.RightVector.Y) * size.X
-			+ math.abs(relative.UpVector.Y) * size.Y
-			+ math.abs(relative.LookVector.Y) * size.Z
-		) / 2
-		lowest = math.min(lowest, relative.Position.Y - half)
-		preparePart(part, root)
-	end
-	return { model = model, offset = CFrame.new(0, -lowest, 0), custom = true }
-end
-
-local function getTemplate(kind: number): Template
-	local existing = templates[kind]
-	if existing then
-		return existing
-	end
-	local name = kindNames[kind]
-	local models = ReplicatedStorage:FindFirstChild("EnemyModels")
-	local source = models and models:FindFirstChild(name)
-	local template = if source and source:IsA("Model") then prepareCustom(source) else nil
-	local result = template or buildDefault(name)
-	result.model:PivotTo(PARKED)
-	templates[kind] = result
-	return result
-end
-
-local function takeBody(kind: number): Body
-	local pool = pools[kind]
-	local pooled = pool and table.remove(pool)
-	if pooled then
-		return pooled
-	end
-	local template = getTemplate(kind)
-	local model = template.model:Clone()
-	local flashParts: { BasePart } = {}
-	local flashColors: { Color3 } = {}
-	if not template.custom then
-		for _, part in model:GetChildren() do
-			if part:IsA("BasePart") and part.Name ~= "Legs" then
-				table.insert(flashParts, part)
-				table.insert(flashColors, part.Color)
-			end
-		end
-	end
-	model.Parent = folder
-	return {
-		model = model,
-		root = model.PrimaryPart :: BasePart,
-		offset = template.offset,
-		custom = template.custom,
-		flashParts = flashParts,
-		flashColors = flashColors,
-		highlight = nil,
-	}
-end
-
--- Błysk po trafieniu --------------------------------------------------------
-
-local function startFlash(visual: Visual, now: number)
-	local body = visual.body
-	if visual.flashUntil == 0 then
-		if body.custom then
-			-- Color nie rozjaśnia modeli z teksturą, więc tu używamy Highlight.
-			local highlight = table.remove(freeHighlights)
-			if not highlight then
-				if highlightCount >= MAX_HIGHLIGHTS then
-					return
-				end
-				highlightCount += 1
-				local new = Instance.new("Highlight")
-				new.FillColor = WHITE
-				new.FillTransparency = 0.25
-				new.OutlineTransparency = 1
-				new.DepthMode = Enum.HighlightDepthMode.Occluded
-				new.Parent = folder
-				highlight = new
-			end
-			local shown = highlight :: Highlight
-			shown.Adornee = body.model
-			shown.Enabled = true
-			body.highlight = shown
-		else
-			for _, part in body.flashParts do
-				part.Color = WHITE
-			end
-		end
-	end
-	visual.flashUntil = now + FLASH_SECONDS
-end
-
-local function stopFlash(visual: Visual)
-	if visual.flashUntil == 0 then
+local function loadEnemyRig()
+	local module = script.Parent and script.Parent:FindFirstChild("EnemyRig")
+	local data = Shared:FindFirstChild("EnemyCatalog")
+	if not module or not data then
 		return
 	end
-	visual.flashUntil = 0
-	local body = visual.body
-	for i, part in body.flashParts do
-		part.Color = body.flashColors[i]
+	local ok, problem = pcall(function()
+		catalog = (require :: any)(data)
+		enemyRig = (require :: any)(module)
+	end)
+	if not ok or type(catalog) ~= "table" or type(enemyRig) ~= "table" then
+		warn(`EnemyRenderer: EnemyRig nie działa, zostają klocki: {tostring(problem)}`)
+		catalog, enemyRig = nil, nil
 	end
-	local highlight = body.highlight
-	if highlight then
-		highlight.Enabled = false
-		highlight.Adornee = nil
-		body.highlight = nil
-		table.insert(freeHighlights, highlight)
+end
+
+-- Modele pobierają się chwilę, więc wczytujemy je, zanim ktoś wejdzie do walki.
+local preloaded: { [string]: boolean } = {}
+local function preload(id: string)
+	local config = Config.Arenas[id]
+	if preloaded[id] or not enemyRig or not config or type(enemyRig.load) ~= "function" then
+		return
 	end
+	preloaded[id] = true
+	task.spawn(function()
+		local keys = table.clone(config.enemies)
+		local waves = {}
+		for wave in config.bosses do
+			table.insert(waves, wave)
+		end
+		table.sort(waves)
+		for _, wave in waves do
+			table.insert(keys, config.bosses[wave])
+		end
+		for _, key in keys do
+			if catalog[key] then
+				pcall(enemyRig.load, key)
+				retryAt[key] = nil
+			end
+		end
+	end)
+end
+
+-- nil: modelu nie ma albo jeszcze się nie wczytał.
+local function newEnemyRig(key: string): any
+	if not enemyRig or broken[key] or not catalog[key] then
+		return nil
+	end
+	local now = os.clock()
+	if now < (retryAt[key] or 0) then
+		return nil
+	end
+	local ok, rig = pcall(enemyRig.new, key)
+	if not ok then
+		broken[key] = true
+		warn(`EnemyRenderer: model {key} nie działa, rysuję klocki: {rig}`)
+		return nil
+	end
+	if not rig then
+		retryAt[key] = now + RIG_RETRY_SECONDS
+		return nil
+	end
+	-- Model może sam się podpiąć albo tylko podać `model`.
+	local model = if type(rig) == "table" then rig.model else nil
+	if typeof(model) == "Instance" and not model:IsDescendantOf(Workspace) then
+		model.Parent = folder
+	end
+	return rig
+end
+
+local function takeBody(key: string): Body
+	local pool = pools[key]
+	local pooled = pool and pool[#pool]
+	if pooled and not pooled.block then
+		table.remove(pool)
+		return pooled
+	end
+	local rig = newEnemyRig(key)
+	if rig then
+		-- Prawdziwy model już działa, więc klocki tego rodzaju nie są potrzebne.
+		if pool then
+			for _, body in pool do
+				body.rig:destroy()
+			end
+			table.clear(pool)
+		end
+		return { rig = rig, block = false, fade = 0, faded = {} }
+	end
+	if pooled then
+		table.remove(pool)
+		return pooled
+	end
+	return { rig = BlockRig.new(key, folder), block = true, fade = 0, faded = {} }
+end
+
+local function setFade(body: Body, amount: number, first: number, most: number?)
+	-- Kilka stopni wystarczy, a właściwości zmieniają się rzadziej.
+	local step = math.round(amount * 5) / 5
+	if step == body.fade then
+		return
+	end
+	if #body.faded == 0 then
+		for i = first, #moveParts do
+			local part = moveParts[i]
+			table.insert(body.faded, part)
+			for _, joint in part:GetJoints() do
+				local other = if joint:IsA("JointInstance") then joint.Part1 else nil
+				if other and other ~= part then
+					table.insert(body.faded, other)
+				end
+			end
+		end
+	end
+	if #body.faded == 0 then
+		return
+	end
+	body.fade = step
+	for _, part in body.faded do
+		part.LocalTransparencyModifier = step * (most or MAX_FADE)
+	end
+end
+
+local function giveBack(visual: Visual)
+	local body, key = visual.body, visual.kind
+	setFade(body, 0, 1)
+	local ok = pcall(function()
+		body.rig:flash(false)
+		body.rig:reset()
+		body.rig:pose(PARKED, 0, moveParts, moveCFrames)
+	end)
+	if not ok then
+		pcall(body.rig.destroy, body.rig)
+		return
+	end
+	local pool = pools[key]
+	if not pool then
+		pool = {}
+		pools[key] = pool
+	end
+	table.insert(pool, body)
+end
+
+-- Klipy ---------------------------------------------------------------------
+
+local function playClip(visual: Visual, clip: string, lead: number?)
+	visual.clip = clip
+	visual.clipUntil = clock + (lead or LEAD[clip] or 0.3) + (AFTER[clip] or 0.3)
+	visual.body.rig:play(clip, lead)
+end
+
+local function flash(visual: Visual, now: number)
+	local boss = visual.def.style == "boss"
+	if visual.fuseUntil > 0 or (boss and now - visual.lastFlash < BOSS_FLASH_GAP) then
+		return
+	end
+	if visual.flashUntil == 0 then
+		visual.body.rig:flash(true)
+		visual.lastFlash = now
+	end
+	visual.flashUntil = now + (if boss then FLASH_SECONDS * 0.7 else FLASH_SECONDS)
 end
 
 -- Lista wrogów --------------------------------------------------------------
 
-local function removeVisual(id: number, visual: Visual)
-	stopFlash(visual)
-	visuals[id] = nil
-	visual.body.root.CFrame = PARKED
-	local pool = pools[visual.kind]
-	if not pool then
-		pool = {}
-		pools[visual.kind] = pool
-	end
-	table.insert(pool, visual.body)
-end
-
-local function resetStream()
-	for id, visual in visuals do
-		removeVisual(id, visual)
-	end
-	table.clear(queue)
-	lastSequence = -1
-end
-
-local function clearAll()
-	resetStream()
-	for _, template in templates do
-		template.model:Destroy()
-	end
-	table.clear(templates)
-	table.clear(pools)
-	table.clear(freeHighlights)
-	highlightCount = 0
-	folder:ClearAllChildren()
-end
-
-local function livePlayerPositions(): { Vector3 }
+local function livePlayers(): { Vector3 }
 	local positions = {}
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		if character and player:GetAttribute("Alive") == true then
-			table.insert(positions, character:GetPivot().Position)
+	local here = arena
+	if not here then
+		return positions
+	end
+	for _, other in Players:GetPlayers() do
+		if other:GetAttribute("Phase") == "Playing" and other:GetAttribute("Arena") == here.id then
+			local character = other.Character
+			if character then
+				table.insert(positions, character:GetPivot().Position - origin)
+			end
 		end
 	end
 	return positions
@@ -353,8 +308,107 @@ local function yawToNearest(x: number, z: number, positions: { Vector3 }): numbe
 	return math.atan2(-bestX, -bestZ)
 end
 
+local function addVisual(entry: Snapshot.Entry, key: string, yaw: number, now: number, fresh: boolean)
+	local def = Config.Enemies[key]
+	local visual: Visual = {
+		id = entry.id,
+		kind = key,
+		def = def,
+		body = takeBody(key),
+		health = entry.health,
+		fromX = entry.x,
+		fromZ = entry.z,
+		toX = entry.x,
+		toZ = entry.z,
+		x = entry.x,
+		z = entry.z,
+		yaw = yaw,
+		goalYaw = yaw,
+		lookUntil = 0,
+		moving = false,
+		speed = 0,
+		base = "",
+		clip = nil,
+		clipUntil = 0,
+		flashUntil = 0,
+		lastFlash = 0,
+		lastHit = 0,
+		fuseFrom = 0,
+		fuseUntil = 0,
+		wait = math.huge,
+	}
+	visuals[entry.id] = visual
+	if def.style == "boss" then
+		BossShow.bossSeen(entry.id)
+	elseif fresh then
+		playClip(visual, "spawn")
+	end
+end
+
+local function dropVisual(id: number, visual: Visual)
+	visuals[id] = nil
+	if visual.def.style == "boss" then
+		BossShow.bossGone(id)
+	end
+	giveBack(visual)
+end
+
+local function die(id: number, visual: Visual, instantly: boolean)
+	local now = os.clock()
+	visuals[id] = nil
+	forgotten[id] = now + FORGET_SECONDS
+	local boss = visual.def.style == "boss"
+	if boss then
+		BossShow.bossGone(id)
+	end
+	if instantly then
+		giveBack(visual)
+		return
+	end
+	if #dying >= MAX_DYING then
+		giveBack((table.remove(dying, 1) :: Dying).visual)
+	end
+	visual.body.rig:flash(false)
+	visual.flashUntil = 0
+	visual.body.rig:play("death")
+	-- Leci lekko do tyłu, bo pada na plecy.
+	local push = if boss then 0 else 7 * math.min(1.6 / visual.def.radius, 1)
+	table.insert(dying, {
+		visual = visual,
+		untilTime = clock + (if boss then BOSS_DEATH_SECONDS else DEATH_SECONDS),
+		pushX = math.sin(visual.yaw) * push,
+		pushZ = math.cos(visual.yaw) * push,
+	})
+end
+
+local function resetStream()
+	for id, visual in visuals do
+		dropVisual(id, visual)
+	end
+	for _, item in dying do
+		giveBack(item.visual)
+	end
+	table.clear(dying)
+	table.clear(queue)
+	table.clear(forgotten)
+	table.clear(hidden)
+	lastSequence = -1
+end
+
+local function clearAll()
+	resetStream()
+	for _, pool in pools do
+		for _, body in pool do
+			pcall(body.rig.destroy, body.rig)
+		end
+	end
+	table.clear(pools)
+	table.clear(moveParts)
+	table.clear(moveCFrames)
+end
+
 local function receive(data: unknown)
-	if type(data) ~= "buffer" or state:GetAttribute("Phase") == "Lobby" then
+	if type(data) ~= "buffer" or not arena then
 		return
 	end
 	local sequence, entries = Snapshot.read(data)
@@ -368,7 +422,8 @@ local function receive(data: unknown)
 	local now = os.clock()
 	local time = sequence * Config.StepSeconds
 	local offset = time - now
-	if lastSequence < 0 then
+	local first = lastSequence < 0
+	if first then
 		clockOffset = offset
 		fromTime, toTime = time, time
 		playTime = time - DELAY
@@ -380,54 +435,93 @@ local function receive(data: unknown)
 	lastSequence = sequence
 	latestTime = time
 
-	-- Pojawianie, znikanie i błysk od razu; tylko ruch jest opóźniony.
+	-- Pojawianie i znikanie od razu; tylko ruch jest opóźniony.
 	local present: { [number]: boolean } = {}
 	local positions: { Vector3 }? = nil
 	for _, entry in entries do
-		if not kindNames[entry.kind] then
+		local key = kindNames[entry.kind]
+		-- Paczka bez gwarancji kolejności może jeszcze pochodzić z poprzedniej areny.
+		if not key or not allowed[key] or (forgotten[entry.id] or 0) > now then
 			continue
 		end
 		present[entry.id] = true
-		local visual = visuals[entry.id]
-		if visual and visual.kind ~= entry.kind then
-			removeVisual(entry.id, visual)
-			visual = nil :: any
+		local visual: Visual? = visuals[entry.id]
+		if visual and visual.kind ~= key then
+			dropVisual(entry.id, visual)
+			visual = nil
 		end
 		if visual then
-			if entry.health < visual.health then
-				startFlash(visual, now)
+			if entry.health < visual.health - 0.001 and now - visual.lastFlash > 0.2 then
+				flash(visual, now)
 			end
 			visual.health = entry.health
 		else
-			local targets = positions or livePlayerPositions()
+			local targets = positions or livePlayers()
 			positions = targets
-			local yaw = yawToNearest(entry.x, entry.z, targets) or 0
-			visuals[entry.id] = {
-				kind = entry.kind,
-				body = takeBody(entry.kind),
-				health = entry.health,
-				fromX = entry.x,
-				fromZ = entry.z,
-				toX = entry.x,
-				toZ = entry.z,
-				yaw = yaw,
-				goalYaw = yaw,
-				moving = false,
-				walk = 0,
-				phase = math.random() * 2 * math.pi,
-				flashUntil = 0,
-			}
+			addVisual(entry, key, yawToNearest(entry.x, entry.z, targets) or 0, now, not first)
 		end
 	end
 	for id, visual in visuals do
 		if not present[id] then
-			removeVisual(id, visual)
+			-- Wróg znika z listy tylko wtedy, gdy zginął; `kills` może dojść później.
+			die(id, visual, false)
+		end
+	end
+	for id, untilTime in forgotten do
+		if untilTime <= now then
+			forgotten[id] = nil
 		end
 	end
 
 	table.insert(queue, { time = time, entries = entries })
 	if #queue > MAX_QUEUE then
 		table.remove(queue, 1)
+	end
+end
+
+local function onFx(message: any)
+	if type(message) ~= "table" or not arena then
+		return
+	end
+	-- Osobny wątek: błąd w widowisku nie zatrzyma reakcji wrogów.
+	task.spawn(BossShow.fx, message)
+	local now = os.clock()
+	for _, data in message.telegraphs or {} do
+		local visual = visuals[data.id]
+		if visual and visual.def.style == "explode" then
+			visual.fuseFrom, visual.fuseUntil = clock, clock + data.seconds
+		end
+	end
+	for _, id in message.attacks or {} do
+		local visual = visuals[id]
+		if visual and visual.clip ~= "slam" and visual.clip ~= "charge" then
+			playClip(visual, "attack", if visual.def.style == "explode" then 0.9 else nil)
+		end
+	end
+	for _, hit in message.hits or {} do
+		local visual = visuals[hit.id]
+		if visual then
+			flash(visual, now)
+			-- Trafienie nie przerywa ciosu ani zapowiedzianego ataku.
+			if now - visual.lastHit > HIT_GAP and not visual.clip and visual.def.style ~= "boss" then
+				playClip(visual, "hit")
+			end
+			visual.lastHit = now
+		end
+	end
+	for _, kill in message.kills or {} do
+		local visual = visuals[kill.id]
+		if visual and visual.kind == kill.kind then
+			local burst = false
+			for _, explosion in message.explosions or {} do
+				if math.abs(explosion.x - kill.x) + math.abs(explosion.z - kill.z) < 0.1 then
+					burst = true
+				end
+			end
+			die(kill.id, visual, burst)
+		else
+			forgotten[kill.id] = now + FORGET_SECONDS
+		end
 	end
 end
 
@@ -440,30 +534,60 @@ local function nextSegment(snapshot: Queued)
 		visual.moving = false
 	end
 	local duration = math.max(toTime - fromTime, Config.StepSeconds)
-	local positions = livePlayerPositions()
+	local positions = livePlayers()
 	for _, entry in snapshot.entries do
 		local visual = visuals[entry.id]
-		if not visual or visual.kind ~= entry.kind then
+		if not visual or visual.def.id ~= entry.kind then
 			continue
 		end
 		visual.toX, visual.toZ = entry.x, entry.z
 		local dx, dz = entry.x - visual.fromX, entry.z - visual.fromZ
+		local distance = math.sqrt(dx * dx + dz * dz)
+		if distance > TELEPORT then
+			visual.fromX, visual.fromZ = entry.x, entry.z
+			visual.wait = math.huge
+			playClip(visual, "spawn")
+			distance = 0
+		end
+		visual.speed = distance / duration
 		-- Wolniejszy ruch to tylko rozpychanie w tłumie, nie chód.
-		local slowest = Config.Enemies[kindNames[visual.kind]].speed * 0.3 * duration
-		if dx * dx + dz * dz > slowest * slowest then
+		if visual.speed > visual.def.speed * 0.3 then
 			visual.moving = true
-			visual.goalYaw = math.atan2(-dx, -dz)
-		else
+			if clock >= visual.lookUntil then
+				visual.goalYaw = math.atan2(-dx, -dz)
+			end
+		elseif clock >= visual.lookUntil then
 			visual.goalYaw = yawToNearest(entry.x, entry.z, positions) or visual.goalYaw
 		end
 	end
 end
 
+-- Co ile klatek liczyć pozę: daleko i za plecami kamery ruch nóg i tak ginie.
+local function poseEvery(dx: number, dz: number, look: Vector3, radius: number): number
+	local distance = math.sqrt(dx * dx + dz * dz)
+	if distance > 25 + radius and dx * look.X + dz * look.Z < -5 then
+		return 4
+	elseif distance > 110 then
+		return 3
+	elseif distance > 60 then
+		return 2
+	end
+	return 1
+end
+
+local cameraCover: ((number, number, number, number) -> number)? = nil
+
 local function render(dt: number)
-	if next(visuals) == nil and #queue == 0 then
+	if not arena and #moveParts == 0 then
 		return
 	end
 	local now = os.clock()
+	frame += 1
+	-- Wejście bossa też wstrzymuje grę, ale wtedy boss ma się ruszać.
+	if player:GetAttribute("Paused") == true and player:GetAttribute("Cinematic") ~= true then
+		dt = 0
+	end
+	clock += dt
 	playTime = math.min(math.max(playTime, now + clockOffset - DELAY), latestTime)
 	while #queue > 0 and (playTime > toTime or queue[1].time <= toTime) do
 		nextSegment(table.remove(queue, 1) :: Queued)
@@ -473,59 +597,218 @@ local function render(dt: number)
 	local alpha = if length > 0 then math.clamp((playTime - fromTime) / length, 0, 1) else 1
 	local stalled = alpha >= 1 and #queue == 0
 	local turn = 1 - math.exp(-TURN_SPEED * dt)
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
+	local look = if camera then camera.CFrame.LookVector else Vector3.zero
 
-	table.clear(moveParts)
-	table.clear(moveCFrames)
-	for _, visual in visuals do
-		if visual.flashUntil > 0 and now >= visual.flashUntil then
-			stopFlash(visual)
+	for id, visual in visuals do
+		local def, body = visual.def, visual.body
+		local rig = body.rig
+		if visual.fuseUntil > 0 then
+			-- Lont: błyska coraz szybciej, aż do wybuchu.
+			if clock >= visual.fuseUntil + 0.3 then
+				visual.fuseUntil = 0
+				rig:flash(false)
+			else
+				local t = math.clamp((clock - visual.fuseFrom) / (visual.fuseUntil - visual.fuseFrom), 0, 1)
+				rig:flash(math.floor((3 + 7 * t) * t * 2) % 2 == 1)
+			end
+		elseif visual.flashUntil > 0 and now >= visual.flashUntil then
+			visual.flashUntil = 0
+			rig:flash(false)
 		end
-		local def = Config.Enemies[kindNames[visual.kind]]
-		local walkGoal = if visual.moving and not stalled then 1 else 0
-		visual.walk += (walkGoal - visual.walk) * turn
-		visual.phase = (visual.phase + dt * def.speed / def.scale) % (2 * math.pi)
+		if visual.clip and clock >= visual.clipUntil then
+			visual.clip = nil
+			visual.base = ""
+		end
+		local base = if visual.moving and not stalled then "walk" else "idle"
+		if not visual.clip and base ~= visual.base then
+			visual.base = base
+			rig:play(base)
+		elseif body.block and base ~= visual.base then
+			-- Klocki idą nogami także w trakcie ciosu.
+			visual.base = base
+			rig:play(base)
+		end
+
 		local difference = (visual.goalYaw - visual.yaw + math.pi) % (2 * math.pi) - math.pi
 		visual.yaw += difference * turn
-
-		local walk = visual.walk
 		local x = visual.fromX + (visual.toX - visual.fromX) * alpha
 		local z = visual.fromZ + (visual.toZ - visual.fromZ) * alpha
-		local bob = math.abs(math.cos(visual.phase)) * 0.25 * def.scale * walk
-		table.insert(moveParts, visual.body.root)
-		table.insert(
-			moveCFrames,
-			CFrame.new(x, bob, z)
-				* CFrame.fromOrientation(-0.08 * walk, visual.yaw, math.sin(visual.phase) * 0.1 * walk)
-				* visual.body.offset
+		visual.x, visual.z = x, z
+
+		visual.wait += dt
+		local worldX, worldZ = origin.X + x, origin.Z + z
+		local dx, dz = worldX - eye.X, worldZ - eye.Z
+		if def.radius >= 2.5 and def.style ~= "boss" and visual.health < 0.999 and not hidden[id] then
+			BossShow.bar(id, Vector3.new(worldX, origin.Y + def.height + 1.2, worldZ), visual.health, dt)
+		end
+		if visual.wait < 100 and (frame + id) % poseEvery(dx, dz, look, def.radius) ~= 0 then
+			continue
+		end
+		local step = math.min(visual.wait, 0.25)
+		visual.wait = 0
+		if body.block then
+			rig.pace = math.clamp(visual.speed / def.speed, 0.6, 2.2)
+		end
+		local first = #moveParts + 1
+		local ground = if hidden[id]
+			then PARKED
+			else CFrame.new(worldX, origin.Y, worldZ) * CFrame.Angles(0, visual.yaw, 0)
+		rig:pose(ground, step, moveParts, moveCFrames)
+
+		if dx * dx + dz * dz < 1600 then
+			local cover = cameraCover
+			setFade(body, if cover then cover(worldX, worldZ, def.radius, def.height) else 0, first, if def.style == "boss" then MAX_BOSS_FADE else nil)
+		elseif body.fade > 0 then
+			setFade(body, 0, first)
+		end
+	end
+
+	for i = #dying, 1, -1 do
+		local item = dying[i]
+		local visual = item.visual
+		if clock >= item.untilTime then
+			table.remove(dying, i)
+			giveBack(visual)
+			continue
+		end
+		visual.x += item.pushX * dt
+		visual.z += item.pushZ * dt
+		local slow = math.exp(-5 * dt)
+		item.pushX *= slow
+		item.pushZ *= slow
+		visual.body.rig:pose(
+			CFrame.new(origin + Vector3.new(visual.x, 0, visual.z)) * CFrame.Angles(0, visual.yaw, 0),
+			dt,
+			moveParts,
+			moveCFrames
 		)
 	end
+
 	if #moveParts > 0 then
 		Workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+		table.clear(moveParts)
+		table.clear(moveCFrames)
 	end
+end
+
+-- Dla BossShow ---------------------------------------------------------------
+
+local function newHost(): BossShow.Host
+	return {
+		folder = folder,
+		position = function(id)
+			local visual = visuals[id]
+			return if visual then origin + Vector3.new(visual.x, 0, visual.z) else nil
+		end,
+		height = function(id)
+			local visual = visuals[id]
+			return if visual then visual.def.height else 5
+		end,
+		kind = function(id)
+			local visual = visuals[id]
+			return if visual then visual.kind else nil
+		end,
+		rig = function(id)
+			local visual = visuals[id]
+			return if visual then visual.body.rig else nil
+		end,
+		play = function(id, clip, lead)
+			local visual = visuals[id]
+			if visual then
+				playClip(visual, clip, lead)
+			end
+		end,
+		look = function(id, x, z, seconds)
+			local visual = visuals[id]
+			if visual then
+				local dx, dz = x - visual.x, z - visual.z
+				if dx * dx + dz * dz > 0.25 then
+					visual.goalYaw = math.atan2(-dx, -dz)
+				end
+				visual.lookUntil = clock + seconds
+			end
+		end,
+		hide = function(id, isHidden)
+			hidden[id] = if isHidden then true else nil
+			local visual = visuals[id]
+			if visual then
+				visual.wait = math.huge -- od razu w następnej klatce
+			end
+		end,
+	}
+end
+
+local function goTo()
+	local id = player:GetAttribute("Arena")
+	local new = if type(id) == "string" then Config.Arenas[id] else nil
+	if new == arena then
+		return
+	end
+	clearAll()
+	arena = new
+	table.clear(allowed)
+	if new then
+		origin = Vector3.new(new.origin.X, new.origin.Y, new.origin.Z)
+		for _, key in new.enemies do
+			allowed[key] = true
+		end
+		for _, key in new.bosses do
+			allowed[key] = true
+		end
+	end
+	BossShow.setArena(if new then origin else nil)
+	preload(tostring(player:GetAttribute("Arena")))
 end
 
 local EnemyRenderer = {}
 
 function EnemyRenderer.start()
+	if started then
+		return
+	end
+	started = true
 	local newFolder = Instance.new("Folder")
 	newFolder.Name = "EnemyVisuals"
 	newFolder.Parent = Workspace
 	folder = newFolder
 
-	state = ReplicatedStorage:WaitForChild("State")
+	loadEnemyRig()
+	local cameraModule = script.Parent and script.Parent:FindFirstChild("CameraRig")
+	if cameraModule then
+		pcall(function()
+			cameraCover = (require :: any)(cameraModule).cover
+		end)
+	end
+	local ok, problem = pcall(BossShow.start, newHost())
+	if not ok then
+		warn(`EnemyRenderer: BossShow nie wystartował: {problem}`)
+	end
+
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local enemies = remotes:WaitForChild("Enemies") :: UnreliableRemoteEvent
+	local fx = remotes:WaitForChild("Fx") :: RemoteEvent
 
-	state:GetAttributeChangedSignal("Phase"):Connect(function()
-		local phase = state:GetAttribute("Phase")
-		if phase == "Lobby" then
-			clearAll()
-		elseif phase == "Playing" then
+	player:GetAttributeChangedSignal("Arena"):Connect(goTo)
+	local lastPhase = player:GetAttribute("Phase")
+	player:GetAttributeChangedSignal("Phase"):Connect(function()
+		local phase = player:GetAttribute("Phase")
+		if phase == "Playing" and lastPhase ~= "Dead" and arena then
+			-- „Zagraj jeszcze raz” na tej samej arenie: numery wrogów zaczynają się od nowa.
 			resetStream()
+			BossShow.setArena(origin)
 		end
+		lastPhase = phase
 	end)
+	goTo()
+	preload("City")
 	enemies.OnClientEvent:Connect(receive)
-	RunService.PreRender:Connect(render)
+	fx.OnClientEvent:Connect(onFx)
+	RunService.PreRender:Connect(function(dt: number)
+		render(dt)
+		BossShow.update(dt)
+	end)
 end
 
 return EnemyRenderer

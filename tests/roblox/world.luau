@@ -15,12 +15,26 @@ local Vector3, CFrame = roblox.Vector3, roblox.CFrame
 local REPLICATED = { "Workspace", "Players", "Lighting", "ReplicatedFirst", "ReplicatedStorage", "StarterGui", "StarterPlayer", "SoundService" }
 local PRIVATE = { PlayerGui = true, PlayerScripts = true, Backpack = true }
 local UNRELIABLE_LIMIT = 1000
+local PLACE_ID = 4815162342
 
 local M: any = {
 	Vector2 = roblox.Vector2,
+	Enum = roblox.Enum,
 	Vector3 = Vector3,
-	 errors = clock.errors, warnings = clock.warnings, clients = {} :: { any }, server = nil :: any }
-local nextUserId = 0
+	CFrame = CFrame,
+	errors = clock.errors,
+	warnings = clock.warnings,
+	clients = {} :: { any },
+	server = nil :: any,
+	saves = types.saves, -- [klasa/nazwa][klucz], zostają między serwerami
+	saveCalls = types.saveCalls,
+	brokenAssets = types.brokenAssets,
+	soundSeconds = types.soundSeconds,
+}
+-- W types obok typów są ustawienia atrapy; kod gry dostaje tylko to.
+local GLOBALS = { "TweenInfo", "RaycastParams", "OverlapParams", "Random", "UserSettings" }
+local nextUserId, nextJob = 0, 0
+local userIds: { [string]: number } = {}
 
 -- Skrypty ---------------------------------------------------------------------
 
@@ -49,14 +63,14 @@ local function environment(peer: any, script: any): any
 			return clock.now
 		end,
 		tick = function()
-			return 1.7e9 + clock.now
+			return clock.epoch + clock.now
 		end,
 		os = {
 			clock = function()
 				return clock.now + 1000
 			end,
 			time = function()
-				return math.floor(1.7e9 + clock.now)
+				return math.floor(clock.epoch + clock.now)
 			end,
 			date = os.date,
 		},
@@ -73,7 +87,7 @@ local function environment(peer: any, script: any): any
 		end,
 	}
 	for _, name in {
-		"math", "string", "table", "coroutine", "bit32", "buffer", "utf8", "debug", "vector", "assert", "error", "getmetatable",
+		"math", "string", "table", "coroutine", "bit32", "buffer", "utf8", "debug", "assert", "error", "getmetatable",
 		"setmetatable", "ipairs", "pairs", "next", "pcall", "xpcall", "rawequal", "rawget", "rawset", "rawlen", "select", "tonumber",
 		"tostring", "unpack", "newproxy",
 	} do
@@ -85,9 +99,15 @@ local function environment(peer: any, script: any): any
 	} do
 		env[name] = (roblox :: any)[name]
 	end
-	for name, value in types do
-		env[name] = value
+	for _, name in GLOBALS do
+		env[name] = types[name]
 	end
+	-- W Robloxie `vector` i Vector3 to ten sam typ; w Lune nie, więc dajemy Vector3 (patrz load).
+	env.vector = table.freeze(setmetatable({ create = Vector3.new, zero = Vector3.zero, one = Vector3.one }, {
+		__index = function(_, name)
+			error(`[ATRAPA] vector.{name} nie jest wspierane`, 2)
+		end,
+	}))
 	return setmetatable(env, {
 		__index = function(_, name)
 			error(`nieznana zmienna globalna {name}`, 2)
@@ -97,7 +117,16 @@ end
 
 local function load(peer: any, script: any): () -> any
 	local code = rec(script).code or error(`{I.fullName(script)} nie ma kodu`)
-	return luau.load(code.text, { debugName = "=" .. code.path, environment = environment(peer, script), injectGlobals = false }) :: any
+	if not code.compiled then
+		-- Vector3 z Lune zna tylko duże litery pól, a Roblox obie.
+		local text = string.gsub(string.gsub(code.text, "(origin)%.([xyz])%f[^%w_]", function(a, b)
+			return `{a}.{string.upper(b)}`
+		end), "(LobbyCenter)%.([xyz])%f[^%w_]", function(a, b)
+			return `{a}.{string.upper(b)}`
+		end)
+		code.compiled = luau.compile(text, { debugLevel = 2 })
+	end
+	return luau.load(code.compiled, { debugName = "=" .. code.path, environment = environment(peer, script), injectGlobals = false }) :: any
 end
 
 function loadModule(peer: any, from: any, target: any): any
@@ -351,6 +380,51 @@ I.methods.BaseRemoteEvent = {
 	end,
 }
 
+-- RemoteFunction: odpowiedź wraca dopiero po podróży w obie strony. Jak w Robloxie, prośba
+-- czeka na ustawienie OnServerInvoke, a błąd serwera wraca do klienta jako błąd.
+I.callbacks.RemoteFunction = { OnServerInvoke = true, OnClientInvoke = true }
+I.methods.RemoteFunction = {
+	InvokeServer = function(self, ...)
+		local client, thread = clock.peer, coroutine.running()
+		if client.isServer then
+			error("InvokeServer działa tylko na kliencie", 2)
+		end
+		local where = I.fullName(self)
+		local args = table.pack(...)
+		for i = 1, args.n do
+			args[i] = pack(args[i], function(inst)
+				return rec(inst).origin
+			end, where)
+		end
+		push(M.server, function()
+			local origin = rec(self).origin
+			while not rec(origin).calls.OnServerInvoke do
+				clock.task.wait()
+			end
+			if client.gone then
+				return
+			end
+			local results = table.pack(pcall(rec(origin).calls.OnServerInvoke, client.player, table.unpack(args, 1, args.n)))
+			if not results[1] then
+				clock.report(`{where}: {results[2]}`)
+			end
+			for i = 2, results.n do
+				results[i] = pack(results[i], function(inst)
+					return rec(inst).twins[client]
+				end, where)
+			end
+			push(client, function()
+				clock.resume(thread, table.unpack(results, 1, results.n))
+			end)
+		end)
+		local answer = table.pack(coroutine.yield())
+		if not answer[1] then
+			error(answer[2], 2)
+		end
+		return table.unpack(answer, 2, answer.n)
+	end,
+}
+
 -- game ----------------------------------------------------------------------------
 
 I.methods.DataModel = {
@@ -372,11 +446,18 @@ I.methods.DataModel = {
 	end,
 	BindToClose = function(_, callback)
 		assert(type(callback) == "function", "BindToClose: oczekiwano funkcji")
+		if not clock.peer.isServer then
+			error("BindToClose działa tylko na serwerze", 2)
+		end
+		table.insert(clock.peer.closing, callback)
 	end,
 }
+I.events.DataModel = { Loaded = true }
 
 local function newPeer(name: string, isServer: boolean): any
-	local peer = { name = name, isServer = isServer, inbox = {}, modules = {}, renderSteps = {}, shared = {}, game = I.new("DataModel") }
+	local peer = { name = name, isServer = isServer, inbox = {}, modules = {}, renderSteps = {}, shared = {}, closing = {}, game = I.new("DataModel") }
+	rec(peer.game).props.PlaceId = if types.data.published then PLACE_ID else 0
+	rec(peer.game).props.JobId = if types.data.published then `job-{nextJob}` else ""
 	for _, service in REPLICATED do
 		peer.game:GetService(service)
 	end
@@ -410,7 +491,10 @@ local function build(peer: any, name: string, node: any, parent: any): any
 	end
 	rec(inst).name = name
 	for key, value in node["$properties"] or {} do
-		(inst :: any)[key] = if type(value) == "table" then roblox.Color3.new(table.unpack(value)) else value
+		(inst :: any)[key] = if type(value) == "table"
+			then roblox.Color3.new(table.unpack(value))
+			elseif key == "BaseMaterial" then (roblox.Enum.Material :: any)[value]
+			else value
 	end
 	if path and fs.isDir(path) then
 		local files = fs.readDir(path)
@@ -440,22 +524,51 @@ end
 
 -- Gracze -----------------------------------------------------------------------------
 
+-- Uproszczone R15: prawdziwe nazwy części i stawów, zwykłe pudełka.
+local BODY = {
+	{ "LowerTorso", nil, "Root", { 2, 0.4, 1 }, -0.8 },
+	{ "UpperTorso", "LowerTorso", "Waist", { 2, 1.6, 1 }, 0.2 },
+	{ "Head", "UpperTorso", "Neck", { 1.2, 1.2, 1.2 }, 1.6 },
+	{ "LeftUpperArm", "UpperTorso", "LeftShoulder", { 1, 1.2, 1 }, 0.4, -1.5 },
+	{ "LeftLowerArm", "LeftUpperArm", "LeftElbow", { 1, 1.1, 1 }, -0.2, -1.5 },
+	{ "LeftHand", "LeftLowerArm", "LeftWrist", { 1, 0.3, 1 }, -0.9, -1.5 },
+	{ "RightUpperArm", "UpperTorso", "RightShoulder", { 1, 1.2, 1 }, 0.4, 1.5 },
+	{ "RightLowerArm", "RightUpperArm", "RightElbow", { 1, 1.1, 1 }, -0.2, 1.5 },
+	{ "RightHand", "RightLowerArm", "RightWrist", { 1, 0.3, 1 }, -0.9, 1.5 },
+	{ "LeftUpperLeg", "LowerTorso", "LeftHip", { 1, 1.2, 1 }, -1.4, -0.5 },
+	{ "LeftLowerLeg", "LeftUpperLeg", "LeftKnee", { 1, 1.2, 1 }, -2.1, -0.5 },
+	{ "LeftFoot", "LeftLowerLeg", "LeftAnkle", { 1, 0.3, 1 }, -2.8, -0.5 },
+	{ "RightUpperLeg", "LowerTorso", "RightHip", { 1, 1.2, 1 }, -1.4, 0.5 },
+	{ "RightLowerLeg", "RightUpperLeg", "RightKnee", { 1, 1.2, 1 }, -2.1, 0.5 },
+	{ "RightFoot", "RightLowerLeg", "RightAnkle", { 1, 0.3, 1 }, -2.8, 0.5 },
+}
+
 local function newCharacter(player: any): any
 	local model = I.new("Model")
 	model.Name = player.Name
-	local function part(name: string, size: any, y: number)
+	local parts = {}
+	local function part(name: string, size: any, x: number, y: number)
 		local p = I.new("Part")
-		p.Name, p.Size, p.CFrame = name, size, CFrame.new(0, 100 + y, 0)
+		p.Name, p.Size, p.CFrame = name, size, CFrame.new(x, 100 + y, 0)
 		p.Parent = model
+		parts[name] = p
 		return p
 	end
-	local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), 0)
+	local root = part("HumanoidRootPart", Vector3.new(2, 2, 1), 0, 0)
 	root.Transparency = 1
-	part("Head", Vector3.new(1, 1, 1), 2)
-	part("UpperTorso", Vector3.new(2, 2, 1), 0)
-	part("LeftFoot", Vector3.new(1, 0.4, 1), -2.8)
+	for _, piece in BODY :: { any } do
+		local size = piece[4]
+		local p = part(piece[1], Vector3.new(size[1], size[2], size[3]), piece[6] or 0, piece[5])
+		local from = parts[piece[2] or "HumanoidRootPart"]
+		local joint = I.new("Motor6D")
+		joint.Name, joint.Part0, joint.Part1 = piece[3], from, p
+		joint.C0 = from.CFrame:Inverse() * p.CFrame
+		joint.Parent = p
+	end
 	model.PrimaryPart = root
 	local humanoid = I.new("Humanoid")
+	humanoid.RigType = roblox.Enum.HumanoidRigType.R15
+	humanoid.HipHeight = 2
 	I.new("Animator").Parent = humanoid
 	humanoid.Parent = model
 	for _, item in M.server.game:GetService("StarterPlayer").StarterCharacterScripts:GetChildren() do
@@ -508,13 +621,17 @@ I.methods.Player = {
 	end,
 }
 
-function M.join(name: string, viewport: any?): any
-	nextUserId += 1
+function M.join(name: string, viewport: any?, touch: boolean?): any
+	-- Ta sama nazwa to to samo konto, także na następnym serwerze.
+	if not userIds[name] then
+		nextUserId += 1
+		userIds[name] = nextUserId
+	end
 	local client = newPeer(name, false)
 	local player = I.new("Player")
 	client.player = player
 	player.Name = name
-	I.raw(player, "UserId", nextUserId)
+	I.raw(player, "UserId", userIds[name])
 	I.raw(player, "DisplayName", name)
 	I.new("PlayerGui").Parent = player
 	table.insert(M.clients, client)
@@ -541,6 +658,11 @@ function M.join(name: string, viewport: any?): any
 	local workspace = client.game:GetService("Workspace")
 	I.setParent(camera, workspace)
 	rec(workspace).props.CurrentCamera = camera
+	if touch then
+		local input = rec(client.game:GetService("UserInputService")).props
+		input.TouchEnabled, input.MouseEnabled, input.KeyboardEnabled = true, false, false
+		input.PreferredInput = roblox.Enum.PreferredInput.Touch
+	end
 
 	clock.spawn(M.server, function()
 		I.setParent(player, M.server.game:GetService("Players"))
@@ -581,14 +703,26 @@ end
 
 -- Dla testu -----------------------------------------------------------------------------
 
-export type Options = { deferred: boolean?, assets: boolean? }
+-- studio: gra nieopublikowana, więc bez DataStore. keepSaves: dane z poprzedniego serwera zostają.
+export type Options = { deferred: boolean?, assets: boolean?, studio: boolean?, keepSaves: boolean? }
 
 function M.start(options: Options)
+	-- Następny serwer startuje później niż poprzedni, bo daty w zapisie muszą być z przeszłości.
+	clock.epoch = if options.keepSaves then clock.epoch + math.ceil(clock.now) else 1.7e9
 	clock.reset(options.deferred == true)
 	math.randomseed(1)
 	M.useAssets = options.assets == true
 	table.clear(M.clients)
-	nextUserId = 0
+	nextJob += 1
+	types.data.published = options.studio ~= true
+	types.data.fails = false
+	table.clear(types.brokenAssets)
+	if not options.keepSaves then
+		table.clear(types.saves)
+		table.clear(types.saveCalls)
+		table.clear(userIds)
+		nextUserId = 0
+	end
 	M.server = newPeer("serwer", true)
 	clock.peer = M.server
 	local project = serde.decode("json", fs.readFile("default.project.json"))
@@ -641,6 +775,56 @@ function M.step(dt: number)
 	end
 end
 
+-- Zamknięcie serwera: gracze wychodzą, a BindToClose ma najwyżej 30 sekund.
+function M.close(dt: number)
+	for _, client in table.clone(M.clients) do
+		M.leave(client)
+	end
+	local left = 0
+	for _, callback in M.server.closing do
+		left += 1
+		clock.spawn(M.server, function()
+			callback()
+			left -= 1
+		end)
+	end
+	local deadline = clock.now + 30
+	while left > 0 do
+		M.step(dt)
+		if clock.now > deadline then
+			clock.report("BindToClose trwa ponad 30 s, Roblox przerwałby zapis")
+			break
+		end
+	end
+	M.server.gone = true
+end
+
+-- Zapisy zaczynają się (albo przestają) nie udawać, jak przy awarii Robloxa.
+function M.breakSaves(fails: boolean)
+	types.data.fails = fails
+end
+
+-- Roblox przysyła paragon; wynik to decyzja gry (nil, dopóki nie odpowie).
+function M.receipt(client: any, productId: number, purchaseId: string): { decision: any }
+	local answer: { decision: any } = { decision = nil }
+	local callback = rec(M.server.game:GetService("MarketplaceService")).calls.ProcessReceipt or error("nie ma ProcessReceipt")
+	clock.spawn(M.server, function()
+		answer.decision = callback({
+			PlayerId = client.player.UserId,
+			PlaceIdWherePurchased = PLACE_ID,
+			PurchaseId = purchaseId,
+			ProductId = productId,
+			CurrencyType = roblox.Enum.CurrencyType.Robux,
+			CurrencySpent = 1,
+		})
+	end)
+	return answer
+end
+
+function M.prompts(): { { player: any, id: number } }
+	return rec(M.server.game:GetService("MarketplaceService")).prompts or {}
+end
+
 -- Wykonuje kod testu tak, jakby działał na danym komputerze.
 function M.on(peer: any, run: () -> ())
 	clock.spawn(peer, run)
@@ -650,6 +834,38 @@ end
 -- Ten sam moduł, którego używa gra na danym komputerze (np. żeby skrócić rundę).
 function M.require(peer: any, module: any): any
 	return loadModule(peer, nil, module)
+end
+
+-- Obrót telefonu albo zmiana rozmiaru okna.
+function M.resize(client: any, viewport: any)
+	M.on(client, function()
+		I.raw(client.game:GetService("Workspace").CurrentCamera, "ViewportSize", viewport)
+		for _, gui in client.localPlayer.PlayerGui:GetChildren() do
+			if rec(gui).info.isA.LayerCollector then
+				I.fire(gui, "prop:AbsoluteSize")
+			end
+		end
+	end)
+end
+
+-- Klawisz albo przycisk pada: naciśnięcie i puszczenie.
+function M.key(client: any, key: any, kind: any)
+	M.on(client, function()
+		local input = I.new("InputObject")
+		local props = rec(input).props
+		props.KeyCode, props.UserInputType, props.Position, props.Delta = key, kind, Vector3.zero, Vector3.zero
+		local service = client.game:GetService("UserInputService")
+		props.UserInputState = roblox.Enum.UserInputState.Begin
+		I.fire(service, "InputBegan", input, false)
+		props.UserInputState = roblox.Enum.UserInputState.End
+		I.fire(service, "InputEnded", input, false)
+	end)
+end
+
+function M.prefer(client: any, input: any)
+	M.on(client, function()
+		I.raw(client.game:GetService("UserInputService"), "PreferredInput", input)
+	end)
 end
 
 function M.now(): number
