@@ -143,7 +143,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 	local core = BossFx.part(folder, Vector3.new(height * 0.5, height * 0.8, height * 0.5), floor * CFrame.new(0, height * 0.45, 0))
 	local base = BossFx.part(folder, Vector3.new(height * 1.1, 0.4, height * 1.1), floor * CFrame.new(0, 0.3, 0))
 	local dome = BossFx.part(folder, Vector3.one * height * 2.4, floor * CFrame.new(0, height * 0.5, 0))
-	local light = BossFx.light(core, theme.main, 60, 0)
+	local light = BossFx.light(core, theme.main:Lerp(WHITE, 0.7 * (1 - math.min(glow, 1))), 60, 0)
 	local lamp = BossFx.part(folder, Vector3.one, floor)
 	local fill = BossFx.light(lamp, theme.hot:Lerp(WHITE, 0.6), 60, 0)
 	local rune = BossFx.disc(folder, "rune", floor * CFrame.new(0, 0.2, 0), 1, theme.main, 2.6 * glow)
@@ -155,7 +155,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 	})
 	local fuel = BossFx.emitter(base, theme.fuel, theme.main, theme.dark, {
 		Enabled = false, Rate = 60 * quality * theme.fuelRate, Lifetime = NumberRange.new(0.8, 1.4), Speed = NumberRange.new(10 * scale, 20 * scale),
-		Size = BossFx.sequence({ { 0, scale * 2 }, { 0.3, scale * 5, scale }, { 1, scale } }),
+		Size = if theme.fuel == "shard" then BossFx.sequence({ { 0, 0 }, { 0.3, scale * 2, scale }, { 1, 0 } }) else BossFx.sequence({ { 0, scale * 2 }, { 0.3, scale * 5, scale }, { 1, scale } }),
 	})
 	local dust = BossFx.emitter(base, "smoke", theme.rock, theme.dark, {
 		Enabled = false, Rate = 0, Lifetime = NumberRange.new(0.9, 1.8), Speed = NumberRange.new(16 * scale, 34 * scale), Drag = 3, SpreadAngle = Vector2.new(85, 85),
@@ -237,6 +237,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 	end
 	local headPart: BasePart = rig.byName.Head or rig.byName.HeadM or rig.byName.Chest or rig.parts[1]
 	local auraOn, finished = false, false
+	local lens0 = camera.CFrame -- where this cutscene put the camera last frame
 	local seed = math.random() * 100
 
 	local function finish()
@@ -272,9 +273,10 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 
 	local side = theme.side
 	-- Long bosses (the hound) carry the head far in front of their centre: move the whole shot there and step back.
-	local lead = 0
+	local lead, face = 0, Vector3.one * height * 0.25 -- face: size of the head
 	for _, part in Catalog[key].parts do
 		if part.name == headPart.Name then
+			face = part.size
 			lead = math.max(0, (part.size.Z / 2 - part.center.Z) / height - 0.35)
 		end
 	end
@@ -289,8 +291,12 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 			return Vector3.new(math.sin(angle) * far, mix(0.16, 0.1, x), -math.cos(angle) * far), Vector3.new(0, mix(0.32, math.max(head.Y * 0.85, 0.35), x), 0), mix(60, 50, x)
 		elseif t < BURST then
 			local x = easeOut(span(t, 2.6, BURST))
-			local far = mix(0.8, 0.58, x)
-			return Vector3.new(head.X + side * 0.16, math.max(head.Y - 0.1, 0.06), head.Z - far), head, mix(48, 42, x)
+			-- in front of the face, wherever it points, a little from below
+			local far = (math.max(face.Y, face.X * 0.6) * mix(2, 1.55, x) + face.Z / 2) / height
+			local facing = ground:VectorToObjectSpace(headPart.CFrame.LookVector)
+			facing = (facing + Vector3.new(side * 0.22, -0.55, -0.35)).Unit
+			local eye = head + facing * far
+			return Vector3.new(eye.X, math.max(eye.Y, 0.06), eye.Z), head, mix(48, 42, x)
 		elseif t < 4.2 then
 			local x = span(t, ROAR, 4.2)
 			local view = if t < ROAR then 45 elseif t < ROAR + 0.1 then mix(45, 85, span(t, ROAR, ROAR + 0.1)) else mix(85, 66, easeOut(span(t, ROAR + 0.1, ROAR + 0.7)))
@@ -310,7 +316,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		if lead > 0 and (t < 2.6 or t >= BURST) then
 			return Vector3.new(eye.X * away, eye.Y, eye.Z * away) + ahead, look + ahead, view
 		elseif lead > 0 then
-			return eye - Vector3.new(0, 0, lead * 0.5), look, view
+			return look + (eye - look) * (1 + lead * 0.6), look, view
 		end
 		return eye, look, view
 	end
@@ -325,6 +331,9 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		-- hold the pose on the impact image
 		local pause = if t > BURST and t < ROAR then 0.25 else 1
 		rig.time = if t < BURST then t elseif t < ROAR then BURST + (t - BURST) * pause else t
+		if theme.stare and t >= 2.6 and t < BURST then
+			rig.time = theme.stare + (t - 2.6) * 0.3 -- a pose that shows the face, hidden between two cuts
+		end
 		table.clear(parts)
 		table.clear(frames)
 		rig:pose(ground, 0, parts, frames)
@@ -405,7 +414,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 			local rise = height * (0.35 + 0.5 * (math.sin(i * 7.3 + t * 5) * 0.5 + 0.5)) * (if quiet then 0 else power) * (1 - gone)
 			ray.a.Position, ray.b.Position = out, out + Vector3.new(0, rise, 0)
 			ray.beam.Width0, ray.beam.Width1 = scale * 1.3, 0
-			ray.beam.Enabled = rise > 0.2
+			ray.beam.Enabled = rise > 0.2 and (origin + out - lens0.Position).Magnitude > height * 0.95
 		end
 		for _, bolt in bolts do
 			if t > bolt.next then
@@ -416,7 +425,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 				bolt.next = t + 0.07 + math.random() * 0.14
 			end
 		end
-		light.Brightness = if quiet then 0.3 else (power * 4 + 5 * (1 - span(t, ROAR, 4.4)) * (if t > ROAR then 1 else 0)) * (1 - gone * 0.6) * glow
+		light.Brightness = if quiet then 0.3 else (power * 4 + 5 * (1 - span(t, ROAR, 4.4)) * (if t > ROAR then 1 else 0)) * (1 - gone * 0.6) * glow * theme.lamp
 
 		-- Rocks and rings
 		for i = #rocks, 1, -1 do
@@ -427,6 +436,10 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 				rock.part:Destroy()
 				table.remove(rocks, i)
 			else
+				-- no rock between the camera and the boss, or right in front of the lens
+				local seen, distance = lens0:PointToObjectSpace(at), (origin - lens0.Position).Magnitude
+				local near = -seen.Z < distance and math.abs(seen.X) < -seen.Z * 0.32 + rock.part.Size.X
+				rock.part.Transparency = if near or seen.Magnitude < distance * 0.6 then 1 else 0
 				rock.part.CFrame = CFrame.new(at) * CFrame.Angles(rock.spin.X * age, rock.spin.Y * age, rock.spin.Z * age)
 			end
 		end
@@ -450,10 +463,10 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		grade.Saturation = if freeze then (if calm then -0.3 else -1) else mix(mix(0, -0.4, dim), 0.18, smooth(span(t, ROAR, 3.8)) * (1 - out))
 		grade.Contrast = if freeze then (if calm then 0.1 else 0.6) else mix(0, 0.16, 1 - out)
 		grade.Brightness = if freeze then 0 else -0.14 * dim
-		grade.TintColor = WHITE:Lerp(theme.main:Lerp(WHITE, 0.78), (if t > ROAR then 1 - out else dim * 0.8))
+		grade.TintColor = WHITE:Lerp(theme.main:Lerp(WHITE, 0.95 - 0.17 * math.min(glow, 1)), (if t > ROAR then 1 - out else dim * 0.8))
 		bloom.Intensity = math.max(0, mix(0.3, 0.9, power) + (if t > ROAR then 1.1 * (1 - span(t, ROAR, 4.1)) else 0) - 0.5 * out) * glow
 		silhouette.FillColor = if freeze then WHITE else BLACK
-		silhouette.FillTransparency = if freeze then (if calm then 0.6 else 0.05) else 1 - 0.72 * dim
+		silhouette.FillTransparency = if freeze then (if calm then 0.6 else 0.05) else 1 - 0.72 * dim * (1 - 0.55 * smooth(span(t, 2.5, 2.75)))
 		silhouette.OutlineTransparency = if freeze then 1 else 1 - 0.75 * power * (1 - smooth(span(t, 3.8, 5)))
 		lens.NearIntensity, lens.FarIntensity = 0, if t > 2.6 and t < BURST then 0.55 else 0.12 * (1 - out)
 		local shine = if t > ROAR then 1 - span(t, ROAR, ROAR + 0.22) else 0
@@ -465,6 +478,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 			cue("boss_name")
 		end
 		local slam = span(t, CARD, CARD + 0.15)
+		ui.card.Visible = slam > 0 and t < 6.95
 		ui.card.GroupTransparency = 1 - slam * (1 - smooth(span(t, 6.65, 6.95)))
 		ui.scale.Scale = mix(2.2, 1, slam ^ 2) + 0.05 * span(t, CARD + 0.15, LENGTH)
 
@@ -498,6 +512,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		local back = smooth(span(t, 6.6, LENGTH))
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.CFrame = if back > 0 then frame:Lerp(savedCFrame, back) else frame
+		lens0 = frame
 		camera.FieldOfView = mix(if calm then math.clamp(view, 50, 66) else view + kick * 5, savedView, back)
 	end
 

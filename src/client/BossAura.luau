@@ -71,7 +71,7 @@ function BossAura.attach(rig: any)
 			end
 		end
 	end
-	local light = BossFx.light(body, theme.main, height * 1.6, 2.2 * glow)
+	local light = BossFx.light(body, theme.main:Lerp(Color3.new(1, 1, 1), 0.7 * (1 - math.min(glow, 1))), height * 1.6, 2.2 * glow * theme.lamp)
 
 	-- Lightning for the electric bosses: short beams that jump around the body.
 	local bolts: { { a: Attachment, b: Attachment, beam: Beam, untilTime: number } } = {}

@@ -22,11 +22,13 @@ export type Theme = {
 	glow: number, -- strength of bloom, flash, beams and light; pale bosses need less or they burn out
 	fuelRate: number, -- how dense the flames or smoke are
 	fill: number, -- soft front light; dark bosses need more
+	lamp: number, -- strength of the light inside the boss; it washes out pale armour
+	stare: number?, -- time in the intro clip whose pose shows the face; used for the close-up when the head is bowed or covered
 }
 
 local c = Color3.fromRGB
 local function theme(title, epithet, main, second, hot, dark, rock, fuel, extra, side, weapon): Theme
-	return { title = title, epithet = epithet, main = main, second = second, hot = hot, dark = dark, rock = rock, fuel = fuel, extra = extra, side = side, weapon = weapon, glow = 1, fuelRate = 1, fill = 1 }
+	return { title = title, epithet = epithet, main = main, second = second, hot = hot, dark = dark, rock = rock, fuel = fuel, extra = extra, side = side, weapon = weapon, glow = 1, fuelRate = 1, fill = 1, lamp = 1 }
 end
 
 local BossFx = {}
@@ -48,13 +50,16 @@ BossFx.Themes = {
 
 for key, tune in {
 	Butcher = { fill = 2.2 },
-	Yeti = { glow = 0.35, fuelRate = 0.5, fill = 0.3 },
+	Mutant = { glow = 0.65, fuelRate = 0.45 },
+	Plague = { stare = 6, fill = 1.3 },
+	Titan = { stare = 6, glow = 0.5, fuelRate = 0.25, fill = 0.6, lamp = 0.25 },
+	Yeti = { stare = 6, glow = 0.3, fuelRate = 0.5, fill = 0.3 },
 	Wendigo = { glow = 0.65, fuelRate = 0.7, fill = 0.9 },
-	IceWitch = { glow = 0.55, fill = 0.6 },
+	IceWitch = { glow = 0.5, fuelRate = 0.6, fill = 0.6 },
 	IceKing = { glow = 0.6, fuelRate = 0.6, fill = 0.7 },
 	Hellhound = { glow = 0.7, fuelRate = 0.35, fill = 1.4 },
-	LavaGolem = { glow = 0.75, fuelRate = 0.6 },
-	Overlord = { glow = 0.85, fuelRate = 0.7, fill = 1.2 },
+	LavaGolem = { stare = 6, glow = 0.7, fuelRate = 0.6 },
+	Overlord = { stare = 6, glow = 0.45, fuelRate = 0.35, fill = 1.2 },
 	Reaper = { fill = 1.6 },
 } do
 	for name, value in tune do
@@ -201,5 +206,18 @@ function BossFx.shakeAllowed(): boolean
 	local settings = if ok and type(profile) == "table" then profile.settings else nil
 	return not (type(settings) == "table" and (settings.shake == false or settings.shake == 0))
 end
+
+-- Fetch the pictures early: until one has loaded, Roblox draws a beam or disc as a solid shape.
+task.spawn(function()
+	local pictures: { Instance } = {}
+	for name in Ids do
+		local picture = Instance.new("ImageLabel")
+		picture.Image = BossFx.texture(name)
+		table.insert(pictures, picture)
+	end
+	pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync(pictures)
+	end)
+end)
 
 return BossFx
