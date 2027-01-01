@@ -630,6 +630,13 @@ methods.Sound = {
 		soundSet(self, soundPosition(self), true)
 	end,
 }
+methods.AssetService = {
+	CreateMeshPartAsync = function(_, content, options)
+		need(options, "table", "CreateMeshPartAsync")
+		clock.task.wait(LOAD_SECONDS)
+		return I.new("MeshPart")
+	end,
+}
 methods.ContentProvider = {
 	PreloadAsync = function(_, list, callback)
 		need(list, "table", "PreloadAsync")
