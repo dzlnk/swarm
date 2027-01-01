@@ -1505,7 +1505,9 @@ end
 local function killBossShow(kill: any)
 	local at = Vector3.new(kill.x, 0, kill.z)
 	local def = Config.Enemies[kill.kind]
-	local color = rgb(def.color[1], def.color[2], def.color[3]):Lerp(WHITE, 0.2)
+	-- Barwa z wejścia bossa; jasny kolor ciała Yeti dawał biały błysk.
+	local fx = optional("BossFx")
+	local color = if fx then fx.theme(kill.kind).main else rgb(def.color[1], def.color[2], def.color[3])
 	BossShow.clearAttacks()
 	sound("boss_death", at, 0.5)
 	shake(1.2, 0.9, at, 140)
