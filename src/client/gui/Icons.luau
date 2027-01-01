@@ -6,15 +6,17 @@ local IconMap = require("./IconMap")
 local Icons = {}
 
 Icons.Ids = {
-	icons1 = "",
-	icons2 = "",
-	icons3 = "",
-	icons4 = "",
-	arenas = "",
-	checker = "",
-	studs = "",
-	rays = "",
-	glow = "",
+	icons1 = "rbxassetid://78745237572715",
+	icons2 = "rbxassetid://80676281918538",
+	icons3 = "rbxassetid://74805735319712",
+	icons4 = "rbxassetid://113184614600240",
+	icons5 = "rbxassetid://84373589685604",
+	icons6 = "rbxassetid://88513779887504",
+	arenas = "rbxassetid://88695973098405",
+	checker = "rbxassetid://124186000916174",
+	studs = "rbxassetid://93526712009020",
+	rays = "rbxassetid://127032297137681",
+	glow = "rbxassetid://116849672309833",
 } :: { [string]: string }
 
 local EMOJI: { [string]: string } = {
@@ -25,11 +27,17 @@ local EMOJI: { [string]: string } = {
 	starter = "🎁", hunter = "🧪", legend = "👑", chest = "🧰", chest_open = "✨", clock = "⏰",
 	potion = "🧪", medal = "🏅", revive = "❤️", people = "👥",
 	up_damage = "💥", up_rate = "⚡", up_pierce = "🎯", up_blades = "🌪️", up_aura = "☣️", up_hp = "❤️",
-	up_regen = "🌿", up_armor = "🛡️", up_speed = "👟", up_pickup = "🧲", up_heal = "🩹", up_reach = "⚔️", up_bolts = "🔮", up_lifesteal = "🩸", up_crit = "🎯",
+	up_regen = "🌿", up_armor = "🛡️", up_speed = "👟", up_pickup = "🧲", up_heal = "🩹", up_reach = "⚔️", up_bolts = "🔮", up_lifesteal = "🩸", up_might = "👑", up_crit = "🎯",
 }
 
 function Icons.has(name: string): boolean
 	return IconMap[name] ~= nil
+end
+
+-- Czy arkusz z tą ikoną jest już wgrany.
+function Icons.ready(name: string): boolean
+	local entry = IconMap[name]
+	return entry ~= nil and (Icons.Ids[entry[1]] or "") ~= ""
 end
 
 function Icons.emoji(name: string): string

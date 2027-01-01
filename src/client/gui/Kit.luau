@@ -484,6 +484,7 @@ function Kit.bar(parent: Instance?, options: Props): Bar
 	end
 	color(options.color or Kit.Color.green)
 	local last = -1
+	local moving: Tween? = nil
 	root.Parent = parent
 	return {
 		root = root, fill = fill, label = label, color = color,
@@ -499,9 +500,13 @@ function Kit.bar(parent: Instance?, options: Props): Bar
 			local size = UDim2.fromScale(value, 1)
 			-- Spadek do zera (nowa fala, nowy poziom) bez cofania paska.
 			if instant or last < 0 or (last > 0.6 and value < 0.3) then
+				-- Trwający ruch nadpisałby nową wielkość w następnej klatce.
+				if moving then
+					moving:Cancel()
+				end
 				fill.Size = size
 			else
-				Kit.tween(fill, 0.25, { Size = size })
+				moving = Kit.tween(fill, 0.25, { Size = size })
 			end
 			last = value
 		end,
@@ -543,10 +548,13 @@ function Kit.art(parent: Instance, options: Props): Frame
 	return art
 end
 
--- Miecz albo zbroja w 3D z ReplicatedStorage.Gear; gdy modelu brak, ikona.
+-- Miecz albo zbroja: ikona z arkusza, bez niej model 3D z ReplicatedStorage.Gear, na końcu ogólna ikona.
 function Kit.item(parent: Instance, itemId: string, options: Props): GuiObject
 	local item = (Items.ById :: any)[itemId]
 	local sword = item ~= nil and item.kind == "sword"
+	if Icons.ready("item_" .. itemId) then
+		return Kit.icon(parent, "item_" .. itemId, options)
+	end
 	local gear = ReplicatedStorage:FindFirstChild("Gear")
 	local folder = gear and gear:FindFirstChild(if sword then "Swords" else "Armors")
 	local model = folder and folder:FindFirstChild(itemId)

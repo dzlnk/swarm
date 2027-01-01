@@ -355,7 +355,7 @@ local function syncOffer(entry: Entry, simPlayer: SimPlayer?)
 end
 
 local function clearLevels(player: Player)
-	for _, upgrade in Upgrades.List do
+	for _, upgrade in Upgrades.ById do
 		setAttribute(player, "Lv_" .. upgrade.id, nil)
 	end
 end

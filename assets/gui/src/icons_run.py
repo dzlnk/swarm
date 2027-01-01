@@ -355,3 +355,9 @@ def icon_up_lifesteal():
     ball(0.17, (-0.3, -0.32, -0.25), "#ffb3bd", scale=(0.7, 0.4, 1.5), rot=(0, 20, 0), outline=False)
     for x in (-0.24, 0.24):
         shape([(x - 0.16, -0.3), (x + 0.16, -0.3), (x, -0.82)], 0.2, (0, -0.36, 0), color="#ffffff", bevel=0.04)
+
+def icon_up_might():
+    shape(star_points(12, 1.05, 0.7), 0.3, (0, 0.35, 0), color="#ff5a2a", bevel=0.04)
+    shape(star_points(12, 0.82, 0.56, start=75), 0.3, (0, 0.2, 0), color="#ffd23c", bevel=0.04)
+    for z, c in ((-0.28, "#b347ff"), (0.18, "#d98bff")):
+        shape([(-0.5, z - 0.25), (0, z + 0.2), (0.5, z - 0.25), (0.5, z + 0.08), (0, z + 0.53), (-0.5, z + 0.08)], 0.35, (0, -0.2, 0), color=c, bevel=0.05)

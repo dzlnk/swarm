@@ -181,6 +181,11 @@ local function build(window: any, ctx: any, panel: string)
 		refresh()
 		task.spawn(function()
 			local ok, reason = ctx.data.action(if buying then "buy" else "equip", item.id)
+			-- Nowy profil przychodzi chwilę po odpowiedzi; bez czekania znowu mignęłoby "Buy".
+			local limit = os.clock() + 1
+			while ok and alive and os.clock() < limit and not (if buying then owns(item) else equipped(item)) do
+				task.wait()
+			end
 			busy = false
 			if ok then
 				Kit.sound(if buying then "ui_buy" else "ui_equip")
@@ -431,7 +436,8 @@ local function build(window: any, ctx: any, panel: string)
 				end
 				local top = at // math.max(1, columns) * (TILE.Y + GAP)
 				local limit = grid.root.CanvasSize.Y.Offset - grid.root.Size.Y.Offset
-				grid.root.CanvasPosition = Vector2.new(0, math.clamp(top - 40, 0, math.max(0, limit)))
+				-- CanvasPosition jest w pikselach ekranu, a reszta w pikselach projektu.
+				grid.root.CanvasPosition = Vector2.new(0, math.clamp(top - 40, 0, math.max(0, limit)) * (if space then space.scale else 1))
 			end,
 		}
 	end

@@ -1,5 +1,6 @@
 --!strict
 -- HUD w lobby: duże przyciski okien, pieniądze i mnożniki, PLAY oraz droga do następnej areny.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require("./Kit")
@@ -47,7 +48,8 @@ end
 local function canUpgrade(profile: any): boolean
 	for _, perma in Perma.List do
 		local price = Perma.price(perma.id, profile.perma[perma.id] or 0)
-		if price and price <= profile.money then
+		local locked = perma.id == "luck" and Players.LocalPlayer:GetAttribute("NoPaidLuck") == true
+		if price and price <= profile.money and not locked then
 			return true
 		end
 	end
@@ -103,7 +105,13 @@ function LobbyHud.start(ctx: any)
 			return
 		end
 		busy = true
+		local before = profile.dailyAt
 		local ok, reason = ctx.data.action("daily")
+		-- Nowy profil przychodzi chwilę po odpowiedzi; do tego czasu prezent wygląda na gotowy.
+		local limit = os.clock() + 1
+		while ok and profile.dailyAt == before and os.clock() < limit do
+			task.wait()
+		end
 		busy = false
 		if ok then
 			Kit.sound("ui_buy")

@@ -121,6 +121,7 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 		busy = true
 		refresh()
 		local card = cards[id]
+		local bought = 0
 		for i = 1, count do
 			local ok, reason = Data.action("perma", id)
 			if not alive then
@@ -131,6 +132,7 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 				ctx.notice("bad", reason or "Something went wrong, try again")
 				break
 			end
+			bought += 1
 			Kit.sound("ui_buy")
 			Kit.pop(card.icon, 0.78, 0.25)
 			Kit.pop(card.values, 0.88, 0.22)
@@ -141,8 +143,15 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 				end
 			end
 		end
+		-- Nowy profil przychodzi chwilę po odpowiedzi; bez czekania wróciłby na moment stary poziom.
+		local limit = os.clock() + 1
+		while alive and (profile.perma[id] or 0) < level + bought and os.clock() < limit do
+			task.wait()
+		end
 		busy = false
-		refresh()
+		if alive then
+			refresh()
+		end
 	end
 
 	for i, perma in Perma.List do
@@ -199,7 +208,15 @@ local function build(window: Kit.Window, ctx: App.Context, _panel: string)
 			card.now.Text = times(Perma.multiplier(id, level))
 			card.extra.Visible = count > 1 and not busy
 			card.extraText.Text = "+" .. count
-			if price then
+			if id == "luck" and ctx.player:GetAttribute("NoPaidLuck") == true then
+				-- Kraj gracza nie pozwala na płatne losowanie; serwer i tak odmówi zakupu.
+				card.extra.Visible = false
+				button.set("Locked", C.grey, false)
+				button.label.TextColor3 = C.white
+				if button.icon then
+					Kit.setIcon(button.icon, "lock")
+				end
+			elseif price then
 				card.after.Text = times(Perma.multiplier(id, level + math.max(count, 1)))
 				local rich = count > 0
 				button.set(Kit.short(if rich then total else price), if not rich then Kit.darken(C.grey, 0.35) elseif busy then Kit.darken(C.green, 0.3) else C.green)

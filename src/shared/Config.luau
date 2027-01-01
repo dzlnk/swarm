@@ -67,6 +67,8 @@ local Config = {
 	HpPerWave = 1.073,
 	DamagePerWave = 1.0385,
 	MoneyPerWave = 1.03,
+	-- Łagodny początek na pierwszej arenie: w 1. fali zombie biją za tyle, a pełną siłę mają od podanej fali.
+	EasyStart = { damage = 0.5, untilWave = 9 },
 	ExtraPlayerEnemies = 0.6,
 	ExtraPlayerEnemyHp = 0.5,
 	ExtraPlayerBossHp = 0.9,

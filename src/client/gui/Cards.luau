@@ -454,8 +454,10 @@ function Cards.start(ctx: any)
 	screen.onLayout(function()
 		if serial and #cards > 0 then
 			clearSelection()
+			-- Wybór już wysłany zostaje zablokowany; odblokuje go choose albo następna oferta.
+			local waiting = locked
 			build()
-			setLocked(false)
+			setLocked(waiting)
 			for _, card in cards do
 				Kit.new("UIScale", { Name = "Pop", Parent = card.slot })
 			end

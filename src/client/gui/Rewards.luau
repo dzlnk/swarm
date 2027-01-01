@@ -88,7 +88,7 @@ local function shake(object: GuiObject, seconds: number, alive: () -> boolean)
 		Kit.tween(object, 0.06, { Rotation = (if step % 2 == 0 then 1 else -1) * (3 + 9 * step / steps) })
 		task.wait(0.06)
 	end
-	object.Rotation = 0
+	Kit.tween(object, 0.06, { Rotation = 0 }) -- zastępuje ostatni ruch, który mógł się jeszcze nie skończyć
 end
 
 local function confetti(parent: Instance, space: Kit.Space)
@@ -392,16 +392,7 @@ function Rewards.start(ctx: any)
 
 	-- Wyniki --------------------------------------------------------------------------------
 
-	local results: any = nil -- { layer, layout, close }
-	-- Zamknięcie wyników przed czasem od razu wraca do lobby.
-	local function leaveResults()
-		if results then
-			results.close()
-		end
-		if phase == "Results" then
-			task.spawn(ctx.data.action, "exit")
-		end
-	end
+	local results: any = nil -- { layer, layout, close, leave }
 
 	local function openResults(data: Results)
 		if results then
@@ -414,6 +405,13 @@ function Rewards.start(ctx: any)
 		results = handle
 		ctx.hold("results", true)
 		local content: Frame? = nil
+		-- Zamyka i od razu wraca do lobby; bez tego gracz czekałby na koniec Config.ResultsSeconds.
+		handle.leave = function()
+			handle.close()
+			if player:GetAttribute("Phase") == "Results" then
+				task.spawn(ctx.data.action, "exit")
+			end
+		end
 		handle.close = function()
 			if results ~= handle then
 				return
@@ -615,7 +613,7 @@ function Rewards.start(ctx: any)
 			})
 			Kit.button(panel, {
 				name = "Lobby", text = "Lobby", icon = "portal", color = Kit.Color.blue, size = UDim2.fromOffset(wide, buttonHeight),
-				position = UDim2.fromOffset(pad + wide + gap, height - pad - buttonHeight), onClick = leaveResults,
+				position = UDim2.fromOffset(pad + wide + gap, height - pad - buttonHeight), onClick = handle.leave,
 			})
 			if not loot then
 				gamepad(play.root)
@@ -650,7 +648,7 @@ function Rewards.start(ctx: any)
 			if loot then
 				loot.close()
 			elseif results then
-				leaveResults()
+				results.leave()
 			end
 		end
 	end)

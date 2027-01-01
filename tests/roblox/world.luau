@@ -491,7 +491,10 @@ local function build(peer: any, name: string, node: any, parent: any): any
 	end
 	rec(inst).name = name
 	for key, value in node["$properties"] or {} do
-		(inst :: any)[key] = if type(value) == "table" then roblox.Color3.new(table.unpack(value)) else value
+		(inst :: any)[key] = if type(value) == "table"
+			then roblox.Color3.new(table.unpack(value))
+			elseif key == "BaseMaterial" then (roblox.Enum.Material :: any)[value]
+			else value
 	end
 	if path and fs.isDir(path) then
 		local files = fs.readDir(path)

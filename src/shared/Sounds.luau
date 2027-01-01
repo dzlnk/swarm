@@ -69,6 +69,10 @@ local Effects: { [string]: Effect } = {
 	boss_roar = { id = 9113980319, backup = 9116302511, volume = 0.9, pitch = { min = 0.92, max = 1.04 }, limit = 2, gap = 0.4, start = 0.05, near = 50, far = 400, world = true },
 	boss_slam = { id = 9125484526, backup = 9114362135, volume = 0.7, pitch = { min = 0.9, max = 1.06 }, limit = 3, gap = 0.12, start = 0.05, near = 35, far = 300, world = true },
 	boss_charge = { id = 9114315023, backup = 9125989548, volume = 0.7, pitch = { min = 0.94, max = 1.05 }, limit = 2, gap = 0.3, start = 0.15, near = 35, far = 300, world = true },
+	boss_step = { id = 9114362135, backup = 9125484526, volume = 0.6, pitch = { min = 0.7, max = 0.8 }, limit = 2, gap = 0.2, near = 60, far = 400 },
+	boss_whoosh = { id = 9120742710, backup = 12222200, volume = 0.7, pitch = { min = 0.45, max = 0.55 }, limit = 2, gap = 0.2, start = 0.03, near = 60, far = 400 },
+	boss_burst = { id = 9116973611, backup = 9120705982, volume = 0.8, pitch = { min = 0.65, max = 0.75 }, limit = 2, gap = 0.2, near = 60, far = 400 },
+	boss_name = { id = 9114631260, backup = 9114630843, volume = 0.7, pitch = { min = 0.8, max = 0.8 }, limit = 1, gap = 1, start = 0.6, backupStart = 0.2 },
 	boss_death = { id = 9114224354, backup = 9113987603, volume = 0.8, pitch = STEADY, limit = 1, gap = 0.5, near = 60, far = 400, world = true },
 }
 
