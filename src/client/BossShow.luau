@@ -722,9 +722,15 @@ local function updateSpits(dt: number)
 		for tail = 0, 2 do
 			local s = math.max(t - tail * 0.045, 0)
 			local size = 0.9 - tail * 0.22
+			local spot = Vector3.new(item.x + dx * s, 4 * (1 - s) + 0.4 + arc * 4 * s * (1 - s), item.z + dz * s)
+			-- Tuż przed kamerą pocisk maleje, żeby nie zasłonił walki.
+			local camera = workspace.CurrentCamera
+			if camera and origin then
+				size *= math.clamp((origin + spot - camera.CFrame.Position).Magnitude / 16, 0.3, 1)
+			end
 			put(
 				orbs,
-				CFrame.new(item.x + dx * s, 4 * (1 - s) + 0.4 + arc * 4 * s * (1 - s), item.z + dz * s),
+				CFrame.new(spot),
 				Vector3.new(size, size, size),
 				item.color,
 				tail * 0.25
@@ -1320,7 +1326,10 @@ local function startIntro(data: any)
 	-- BossIntro rysuje własny model bossa, więc bez niego w katalogu gra intro zapasowe.
 	local catalog = ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("EnemyCatalog")
 	local known = catalog ~= nil and (require(catalog) :: any)[show.kind] ~= nil
-	local module = if known then optional("BossIntro") else nil
+	-- Na model nie czekamy: czas wejścia liczy serwer, a puste intro jest gorsze od zapasowego.
+	local rigs = if known then optional("EnemyRig") else nil
+	local ready = rigs ~= nil and (type(rigs.ready) ~= "function" or rigs.ready(show.kind))
+	local module = if ready then optional("BossIntro") else nil
 	if module and type(module.play) == "function" then
 		show.custom = true
 		local character = player.Character

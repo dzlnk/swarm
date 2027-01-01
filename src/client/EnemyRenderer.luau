@@ -28,7 +28,8 @@ local BOSS_DEATH_SECONDS = 2
 local MAX_DYING = 36
 local FORGET_SECONDS = 2 -- tyle spóźniona paczka nie wskrzesi zabitego
 local RIG_RETRY_SECONDS = 2
-local MAX_FADE = 0.8
+local MAX_FADE = 0.94
+local MAX_BOSS_FADE = 0.55 -- bossa zawsze musi być widać
 local PARKED = CFrame.new(0, 10000, 0) -- nieużywane modele: tańsze niż zmiana Parent
 
 -- Jak długo klip zajmuje wroga, zanim wróci chód albo postój (sekundy po ciosie).
@@ -127,6 +128,33 @@ local function loadEnemyRig()
 	end
 end
 
+-- Modele pobierają się chwilę, więc wczytujemy je, zanim ktoś wejdzie do walki.
+local preloaded: { [string]: boolean } = {}
+local function preload(id: string)
+	local config = Config.Arenas[id]
+	if preloaded[id] or not enemyRig or not config or type(enemyRig.load) ~= "function" then
+		return
+	end
+	preloaded[id] = true
+	task.spawn(function()
+		local keys = table.clone(config.enemies)
+		local waves = {}
+		for wave in config.bosses do
+			table.insert(waves, wave)
+		end
+		table.sort(waves)
+		for _, wave in waves do
+			table.insert(keys, config.bosses[wave])
+		end
+		for _, key in keys do
+			if catalog[key] then
+				pcall(enemyRig.load, key)
+				retryAt[key] = nil
+			end
+		end
+	end)
+end
+
 -- nil: modelu nie ma albo jeszcze się nie wczytał.
 local function newEnemyRig(key: string): any
 	if not enemyRig or broken[key] or not catalog[key] then
@@ -179,7 +207,7 @@ local function takeBody(key: string): Body
 	return { rig = BlockRig.new(key, folder), block = true, fade = 0, faded = {} }
 end
 
-local function setFade(body: Body, amount: number, first: number)
+local function setFade(body: Body, amount: number, first: number, most: number?)
 	-- Kilka stopni wystarczy, a właściwości zmieniają się rzadziej.
 	local step = math.round(amount * 5) / 5
 	if step == body.fade then
@@ -202,7 +230,7 @@ local function setFade(body: Body, amount: number, first: number)
 	end
 	body.fade = step
 	for _, part in body.faded do
-		part.LocalTransparencyModifier = step * MAX_FADE
+		part.LocalTransparencyModifier = step * (most or MAX_FADE)
 	end
 end
 
@@ -631,7 +659,7 @@ local function render(dt: number)
 
 		if dx * dx + dz * dz < 1600 then
 			local cover = cameraCover
-			setFade(body, if cover then cover(worldX, worldZ, def.radius, def.height) else 0, first)
+			setFade(body, if cover then cover(worldX, worldZ, def.radius, def.height) else 0, first, if def.style == "boss" then MAX_BOSS_FADE else nil)
 		elseif body.fade > 0 then
 			setFade(body, 0, first)
 		end
@@ -731,6 +759,7 @@ local function goTo()
 		end
 	end
 	BossShow.setArena(if new then origin else nil)
+	preload(tostring(player:GetAttribute("Arena")))
 end
 
 local EnemyRenderer = {}
@@ -773,6 +802,7 @@ function EnemyRenderer.start()
 		lastPhase = phase
 	end)
 	goTo()
+	preload("City")
 	enemies.OnClientEvent:Connect(receive)
 	fx.OnClientEvent:Connect(onFx)
 	RunService.PreRender:Connect(function(dt: number)

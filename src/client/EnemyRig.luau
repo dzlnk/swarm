@@ -225,6 +225,12 @@ function EnemyRig.load(key: string): boolean
 	return kind.template ~= nil
 end
 
+-- True once the kind can be drawn without waiting.
+function EnemyRig.ready(key: string): boolean
+	local kind = getKind(key)
+	return kind ~= nil and kind.template ~= nil
+end
+
 -- nil while the model is still loading (ask again later); throws when it cannot be used at all.
 function EnemyRig.new(key: string): any
 	local kind = getKind(key)

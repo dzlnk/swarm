@@ -55,8 +55,8 @@ local function buildGui(theme: BossFx.Theme, key: string)
 	flash.BackgroundColor3, flash.ZIndex = theme.hot, 5
 	flash.Parent = gui
 	local card = Instance.new("CanvasGroup")
-	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.74)
-	card.Size, card.BackgroundTransparency, card.GroupTransparency = UDim2.fromScale(0.9, 0.24), 1, 1
+	card.AnchorPoint, card.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.81)
+	card.Size, card.BackgroundTransparency, card.GroupTransparency = UDim2.fromScale(0.8, 0.17), 1, 1
 	card.Parent = gui
 	local scale = Instance.new("UIScale")
 	scale.Parent = card

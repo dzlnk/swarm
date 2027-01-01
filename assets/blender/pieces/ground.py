@@ -108,7 +108,7 @@ def centre(k):
     for i in range(4):
         ray(45 + 90 * i, 10.5, 2.2, .19, '#7f8285', 'metal_dark')
     for i in range(4):
-        ray(90 * i, 14.2, 2.7, .24, 'white' if i else 'red', '#8d8a80' if i else '#6f2a24')
+        ray(90 * i, 14.2, 2.7, .24, 'white', '#8d8a80')
     k.cyl('CompassHub', 1.7, .4, (0, .09, 0), color='metal_dark', mat='DiamondPlate', shadow=False)
     k.cyl('CompassHub', .8, .4, (0, .13, 0), color='rust', mat='CorrodedMetal', shadow=False)
     # worn off paint on the ring
