@@ -19,14 +19,15 @@ def glb(key, B, path):
         js['images'].append(dict(mimeType='image/png', name='%s_%d' % (key, page), bufferView=view(open(os.path.join(OUT, key, 'tex%d.png' % page), 'rb').read())))
         js['textures'].append(dict(source=len(js['images']) - 1, sampler=0)); mats[page] = len(js['materials'])
         js['materials'].append(dict(name='%s_%d' % (key, page), pbrMetallicRoughness=dict(baseColorTexture=dict(index=len(js['textures']) - 1), metallicFactor=0, roughnessFactor=1)))
+    flip = np.array([-1, 1, -1])  # Roblox turns an imported glTF by 180 degrees about Y, so the file is written already turned
     for n, (v, f) in B['mesh'].items():
         lo, hi = v[np.unique(f)].min(0), v[np.unique(f)].max(0); c = (lo + hi) / 2; uv = B['uv'].get(n); uv = np.zeros((len(f), 3, 2), 'f4') if uv is None else uv
-        C = np.concatenate([(v[f] - c).reshape(-1, 3), B['nrm'][n].reshape(-1, 3), np.stack([uv[..., 0], 1 - uv[..., 1]], -1).reshape(-1, 2)], 1).astype('f4')
+        C = np.concatenate([(v[f] - c).reshape(-1, 3) * flip, B['nrm'][n].reshape(-1, 3) * flip, np.stack([uv[..., 0], 1 - uv[..., 1]], -1).reshape(-1, 2)], 1).astype('f4')
         U, idx = np.unique(np.round(C, 5), axis=0, return_inverse=True); U = np.ascontiguousarray(U.astype('f4')); idx = idx.reshape(-1)
         prim = dict(attributes=dict(POSITION=acc(np.ascontiguousarray(U[:, :3]), 'VEC3', 5126, 34962, True), NORMAL=acc(np.ascontiguousarray(U[:, 3:6]), 'VEC3', 5126, 34962), TEXCOORD_0=acc(np.ascontiguousarray(U[:, 6:]), 'VEC2', 5126, 34962)), indices=acc(idx.astype('u4'), 'SCALAR', 5125, 34963))
         m = B['meta'][n]
         if not m['glow']: prim['material'] = mats[m['atlas']]
-        nm = '%s_%s' % (key, n); js['meshes'].append(dict(name=nm, primitives=[prim])); js['nodes'].append(dict(name=nm, mesh=len(js['meshes']) - 1, translation=[float(x) for x in c])); js['scenes'][0]['nodes'].append(len(js['nodes']) - 1)
+        nm = '%s_%s' % (key, n); js['meshes'].append(dict(name=nm, primitives=[prim])); js['nodes'].append(dict(name=nm, mesh=len(js['meshes']) - 1, translation=[float(x) for x in c * flip])); js['scenes'][0]['nodes'].append(len(js['nodes']) - 1)
         info[n] = dict(center=[round(float(x), 4) for x in c], size=[round(float(x), 4) for x in hi - lo], tris=len(f))
     while len(blob) % 4: blob.append(0)
     js['buffers'] = [dict(byteLength=len(blob))]; j = json.dumps({k: v for k, v in js.items() if v != []}).encode(); j += b' ' * (-len(j) % 4)
