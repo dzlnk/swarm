@@ -97,7 +97,7 @@ function BossAura.attach(rig: any)
 			end
 			low.CFrame = ground * CFrame.new(0, 0.3, 0)
 			body.CFrame = ground * CFrame.new(0, height * 0.45, 0)
-			light.Brightness = (2.2 + 0.6 * math.sin(age * 5)) * glow
+			light.Brightness = (2.2 + 0.6 * math.sin(age * 5)) * glow * theme.lamp
 			for _, bolt in bolts do
 				if age > bolt.untilTime then
 					local up, turn = (math.random() - 0.5) * height * 0.8, math.random() * 6.28

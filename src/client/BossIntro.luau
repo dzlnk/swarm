@@ -145,7 +145,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 	local dome = BossFx.part(folder, Vector3.one * height * 2.4, floor * CFrame.new(0, height * 0.5, 0))
 	local light = BossFx.light(core, theme.main:Lerp(WHITE, 0.7 * (1 - math.min(glow, 1))), 60, 0)
 	local lamp = BossFx.part(folder, Vector3.one, floor)
-	local fill = BossFx.light(lamp, theme.hot:Lerp(WHITE, 0.6), 60, 0)
+	local fill = BossFx.light(lamp, theme.hot:Lerp(WHITE, 0.6), height * 2, 0) -- the boss, not the buildings behind him
 	local rune = BossFx.disc(folder, "rune", floor * CFrame.new(0, 0.2, 0), 1, theme.main, 2.6 * glow)
 	local rune2 = BossFx.disc(folder, "rune", floor * CFrame.new(0, 0.26, 0), 1, theme.second, 2 * glow)
 	local gather = BossFx.emitter(dome, "star", theme.hot, theme.main, {
@@ -308,6 +308,25 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		end
 	end
 	local ahead, away = Vector3.new(0, 0, -lead * 0.75), 1 + lead * 0.45
+	-- The camera circles only as far as no building comes between it and the boss.
+	local function orbit(x: number, turn: number): Vector3
+		local angle = -side * mix(0.35, 0.35 + 1.35 * turn, x)
+		local far = mix(1.45, 1.6, x)
+		return Vector3.new(math.sin(angle) * far, mix(0.12, 0.4, x), -math.cos(angle) * far)
+	end
+	local room: number? = nil
+	local function orbitRoom(): number
+		local free = 0
+		local target = ground:PointToWorldSpace(Vector3.new(0, 0.46, 0) * height)
+		for i = 1, 8 do
+			local eye = ground:PointToWorldSpace(orbit(i / 8, 1) * height)
+			if Workspace:Raycast(target, eye - target, sight) then
+				break
+			end
+			free = i / 8
+		end
+		return free
+	end
 	local function framed(t: number): (Vector3, Vector3, number)
 		-- positions in the boss's frame: -Z is in front of him, units are his height
 		local head = ground:PointToObjectSpace(headPart.Position) / height
@@ -330,9 +349,9 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 			return Vector3.new(-side * 0.3, 0.07, -mix(1.05, 1.3, easeOut(x))), Vector3.new(0, 0.6, 0), view
 		elseif t < 5.7 then
 			local x = smooth(span(t, 4.2, 5.7))
-			local angle = -side * mix(0.35, 1.7, x)
-			local far = mix(1.45, 1.6, x)
-			return Vector3.new(math.sin(angle) * far, mix(0.12, 0.4, x), -math.cos(angle) * far), Vector3.new(0, 0.46, 0), 64
+			local turn = room or orbitRoom()
+			room = turn
+			return orbit(x, turn), Vector3.new(0, 0.46, 0), 64
 		end
 		local x = easeOut(span(t, 5.7, 6.7))
 		return Vector3.new(side * 0.42, 0.13, -mix(1.35, 1.12, x)), Vector3.new(0, 0.56, 0), mix(62, 55, x)

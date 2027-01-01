@@ -49,7 +49,7 @@ BossFx.Themes = {
 } :: { [string]: Theme }
 
 for key, tune in {
-	Butcher = { glow = 0.55, fuelRate = 0.5, fill = 1.6, lamp = 0.4 },
+	Butcher = { glow = 0.55, fuelRate = 0.5, fill = 0.75, lamp = 0.3 },
 	Mutant = { glow = 0.65, fuelRate = 0.45 },
 	Plague = { stare = 6, fill = 1.3 },
 	Titan = { stare = 6, glow = 0.5, fuelRate = 0.25, fill = 0.6, lamp = 0.25 },
