@@ -49,7 +49,7 @@ BossFx.Themes = {
 } :: { [string]: Theme }
 
 for key, tune in {
-	Butcher = { fill = 2.2 },
+	Butcher = { glow = 0.55, fuelRate = 0.5, fill = 1.6, lamp = 0.4 },
 	Mutant = { glow = 0.65, fuelRate = 0.45 },
 	Plague = { stare = 6, fill = 1.3 },
 	Titan = { stare = 6, glow = 0.5, fuelRate = 0.25, fill = 0.6, lamp = 0.25 },
@@ -59,7 +59,7 @@ for key, tune in {
 	IceKing = { glow = 0.6, fuelRate = 0.6, fill = 0.7 },
 	Hellhound = { glow = 0.7, fuelRate = 0.35, fill = 1.4 },
 	LavaGolem = { stare = 6, glow = 0.7, fuelRate = 0.6 },
-	Overlord = { stare = 6, glow = 0.45, fuelRate = 0.35, fill = 1.2 },
+	Overlord = { stare = 6, glow = 0.4, fuelRate = 0.3, fill = 0.9, lamp = 0.6 },
 	Reaper = { fill = 1.6 },
 } do
 	for name, value in tune do

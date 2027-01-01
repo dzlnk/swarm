@@ -240,6 +240,29 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 	local lens0 = camera.CFrame -- where this cutscene put the camera last frame
 	local seed = math.random() * 100
 
+	-- Street lamps and signs that stand right in front of the lens are hidden for the moment.
+	local hidden: { [BasePart]: boolean } = {}
+	local nextLook = 0
+	local around = OverlapParams.new()
+	around.FilterType = Enum.RaycastFilterType.Exclude
+	local function clearView(eye: Vector3, target: Vector3)
+		local reach = (target - eye).Magnitude * 0.6
+		local found: { [BasePart]: boolean } = {}
+		for _, part in Workspace:GetPartBoundsInBox(CFrame.lookAt(eye, target) * CFrame.new(0, 0, -reach / 2), Vector3.new(reach * 1.3, reach * 0.8, reach), around) do
+			-- buildings and everything that lies on the floor stay
+			if math.max(part.Size.X, part.Size.Y, part.Size.Z) < height * 1.5 and part.Position.Y > origin.Y + 2 then
+				found[part] = true
+				part.LocalTransparencyModifier = 1
+			end
+		end
+		for part in hidden do
+			if not found[part] then
+				part.LocalTransparencyModifier = 0
+			end
+		end
+		hidden = found
+	end
+
 	local function finish()
 		if finished then
 			return
@@ -250,6 +273,9 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		end
 		RunService:UnbindFromRenderStep(STEP)
 		pcall(BossAura.detach, rig)
+		for part in hidden do
+			part.LocalTransparencyModifier = 0
+		end
 		for _, effect in { grade, bloom, lens, ui.gui } do
 			effect:Destroy()
 		end
@@ -270,6 +296,7 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		end
 	end
 	sight.FilterDescendantsInstances = ignore
+	around.FilterDescendantsInstances = ignore
 
 	local side = theme.side
 	-- Long bosses (the hound) carry the head far in front of their centre: move the whole shot there and step back.
@@ -490,6 +517,10 @@ function BossIntro.play(key: string, ground: CFrame, options: any?): () -> ()
 		local hit = Workspace:Raycast(target, eye - target, sight)
 		if hit and (hit.Position - target).Magnitude > height * 0.55 and hit.Position.Y > origin.Y + 1 then
 			eye = hit.Position + (target - eye).Unit * 1.5
+		end
+		if t >= nextLook then
+			nextLook = t + 0.1
+			clearView(eye, target)
 		end
 		-- Front light: follows the camera, so the face is never lost in the dark.
 		lamp.CFrame = CFrame.new(eye:Lerp(target, 0.25) + Vector3.new(0, height * 0.3, 0))
