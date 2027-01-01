@@ -39,12 +39,12 @@ save('crack', a + .45 * G(a, 9))
 # slash crescent
 rr = np.hypot(x, y - .0); a = np.clip((.95 - rr) * 12, 0, 1) * np.clip((np.hypot(x * .98, y + .22) - .78) * 5, 0, 1) * np.clip((y + .25) * 2.2, 0, 1); save('slash', a)
 # beam: bright core, streaks, tileable along the length
-n1 = G(rnd.standard_normal((256, 256)), (3, 26), mode='wrap'); n1 /= n1.std(); yy = np.abs((np.arange(256) + .5) / 128 - 1)[:, None]; save('beam', np.exp(-(yy * 5) ** 2) + np.exp(-(yy * 1.9) ** 2) * np.clip(.35 + .35 * n1, 0, 1) * np.clip((1 - yy) * 4, 0, 1))
+n1 = G(rnd.standard_normal((256, 256)), (3, 26), mode='wrap'); n1 /= n1.std(); yy = np.abs((np.arange(256) + .5) / 128 - 1)[:, None]; save('beam', np.rot90(np.exp(-(yy * 5) ** 2) + np.exp(-(yy * 1.9) ** 2) * np.clip(.35 + .35 * n1, 0, 1) * np.clip((1 - yy) * 4, 0, 1)))  # turned: Roblox runs the picture's height along a Beam
 # lightning, tileable
 a = np.zeros((256, 1024)); X = np.arange(1024)
 for amp, w, al in ((38, 3.2, 1), (60, 1.6, .6), (75, 1.2, .45)):
     f = sum(rnd.standard_normal() / k * np.sin(2 * np.pi * k * X / 1024 + rnd.uniform(0, 6.28)) for k in range(1, 60)); f = f / np.abs(f).max() * amp * np.sin(np.pi * X / 1024) ** .4; d = np.abs(np.arange(256)[:, None] - 128 - f[None]); a = np.maximum(a, al * np.clip(w - d + .5, 0, 1))
-save('bolt', a + .7 * G(a, (6, 6), mode='wrap') * 2)
+save('bolt', np.rot90(a + .7 * G(a, (6, 6), mode='wrap') * 2))
 # 4x4 flipbooks
 def flip(name, fn, n=256):
     O = np.zeros((n * 4, n * 4)); Lm = np.ones_like(O)

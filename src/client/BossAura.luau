@@ -29,6 +29,7 @@ function BossAura.attach(rig: any)
 	BossAura.detach(rig)
 	local theme = BossFx.theme(rig.key)
 	local quality = BossFx.quality()
+	local glow = theme.glow
 	local height: number = rig.height
 	local wide = height * 0.62
 	local folder = Instance.new("Folder")
@@ -36,8 +37,8 @@ function BossAura.attach(rig: any)
 	folder.Parent = rig.model.Parent or workspace
 
 	local rings = {
-		{ disc = BossFx.disc(folder, "rune", CFrame.identity, wide * 2, theme.main, 1.6), spin = 0.35, lift = 0.14 },
-		{ disc = BossFx.disc(folder, "shock", CFrame.identity, wide * 2.5, theme.second, 1.1), spin = -0.6, lift = 0.1 },
+		{ disc = BossFx.disc(folder, "rune", CFrame.identity, wide * 2, theme.main, 1.6 * glow), spin = 0.35, lift = 0.14 },
+		{ disc = BossFx.disc(folder, "shock", CFrame.identity, wide * 2.5, theme.second, 1.1 * glow), spin = -0.6, lift = 0.1 },
 	}
 	rings[1].disc.image.ImageTransparency = 0.3
 	rings[2].disc.image.ImageTransparency = 0.55
@@ -49,7 +50,7 @@ function BossAura.attach(rig: any)
 	if theme.fuel == "shard" then
 		BossFx.emitter(low, "shard", theme.hot, theme.main, { Rate = 26 * quality, Size = BossFx.sequence({ { 0, 0 }, { 0.3, scale * 1.1, 0.4 }, { 1, 0 } }), Lifetime = NumberRange.new(1, 1.8), Speed = NumberRange.new(5 * scale, 9 * scale) })
 	else
-		BossFx.emitter(low, theme.fuel, theme.main, theme.dark, { Rate = 30 * quality, Size = small, Lifetime = NumberRange.new(0.7, 1.2), Speed = NumberRange.new(4, 8) })
+		BossFx.emitter(low, theme.fuel, theme.main, theme.dark, { Rate = 30 * quality * theme.fuelRate, Size = small, Lifetime = NumberRange.new(0.7, 1.2), Speed = NumberRange.new(4, 8) })
 	end
 	BossFx.emitter(low, "smoke", theme.dark, Color3.new(), { Rate = 9 * quality, Size = BossFx.sequence({ { 0, scale * 2 }, { 1, scale * 5 } }), Lifetime = NumberRange.new(1.2, 2), Speed = NumberRange.new(2, 4), LightEmission = 0, ZOffset = -2, Transparency = BossFx.sequence({ { 0, 1 }, { 0.2, 0.65 }, { 1, 1 } }) })
 	BossFx.emitter(body, "star", theme.hot, theme.main, { Rate = 16 * quality, Size = BossFx.sequence({ { 0, 0 }, { 0.2, scale * 0.8, 0.3 }, { 1, 0 } }), Lifetime = NumberRange.new(0.6, 1.4), Speed = NumberRange.new(2, 7), Acceleration = Vector3.new(0, 6, 0) })
@@ -70,7 +71,7 @@ function BossAura.attach(rig: any)
 			end
 		end
 	end
-	local light = BossFx.light(body, theme.main, height * 1.6, 2.2)
+	local light = BossFx.light(body, theme.main:Lerp(Color3.new(1, 1, 1), 0.7 * (1 - math.min(glow, 1))), height * 1.6, 2.2 * glow * theme.lamp)
 
 	-- Lightning for the electric bosses: short beams that jump around the body.
 	local bolts: { { a: Attachment, b: Attachment, beam: Beam, untilTime: number } } = {}
@@ -96,7 +97,7 @@ function BossAura.attach(rig: any)
 			end
 			low.CFrame = ground * CFrame.new(0, 0.3, 0)
 			body.CFrame = ground * CFrame.new(0, height * 0.45, 0)
-			light.Brightness = 2.2 + 0.6 * math.sin(age * 5)
+			light.Brightness = (2.2 + 0.6 * math.sin(age * 5)) * glow
 			for _, bolt in bolts do
 				if age > bolt.untilTime then
 					local up, turn = (math.random() - 0.5) * height * 0.8, math.random() * 6.28
